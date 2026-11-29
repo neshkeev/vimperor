@@ -6,6 +6,10 @@ The Marketplace renders this file on the extension's page, under Changelog.
 
 ### Fixed
 
+- **`3rX` left the caret on the first character it replaced.** Vim leaves it on the last one, so
+  the following `l` and `.` both landed one column too far left. The caret now sits on the last
+  replaced character. A count of one stays where it was.
+
 - **`d%` deleted the whole line after a counted `%`.** `25%` and then `d%` on `Foo[Bar]` left
   nothing. A counted `%` jumps to a line and is linewise, and that type stayed on the action. The
   next `d%` is a bracket jump. It is inclusive again, and deletes the pair.
