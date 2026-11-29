@@ -117,16 +117,26 @@ class TestVimCaret(
 
   override var vimSelectionStart: Int = 0
 
+  /**
+   * Where the current insert started. The change group writes it on the way into Insert mode, and
+   * `<C-U>` reads it back. A headless caret has no document marker of its own, so this is the range
+   * the editor handed over.
+   */
   override var vimInsertStart: LiveRange
-    get() = TODO("TestVimCaret.vimInsertStart is not implemented yet")
-    set(_) = TODO("TestVimCaret.vimInsertStart is not implemented yet")
+    get() = insertStart ?: error("no insert is in progress")
+    set(value) {
+      insertStart = value
+    }
+
+  private var insertStart: LiveRange? = null
   override var vimLastVisualOperatorRange: VisualChange?
     get() = TODO("TestVimCaret.vimLastVisualOperatorRange is not implemented yet")
     set(_) = TODO("TestVimCaret.vimLastVisualOperatorRange is not implemented yet")
   /** The caret's offset as a line and column, which only the editor can work out. */
   override fun getBufferPosition(): BufferPosition = editor.offsetToBufferPosition(offset)
 
-  override fun getVisualPosition(): VimVisualPosition = TODO("TestVimCaret.getVisualPosition is not implemented yet")
+  /** The same as the buffer position. Nothing here is folded or wrapped, so the two do not differ. */
+  override fun getVisualPosition(): VimVisualPosition = editor.offsetToVisualPosition(offset)
   override fun getLine(): Int = getBufferPosition().line
 
   /** A selection exists when the two ends were given, which is how the regex tests build one. */

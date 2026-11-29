@@ -106,6 +106,10 @@ import com.maddyhome.idea.vim.put.ProcessedTextData
 import com.maddyhome.idea.vim.put.VimPasteProvider
 import com.maddyhome.idea.vim.put.VimPut
 import com.maddyhome.idea.vim.put.VimPutBase
+import com.maddyhome.idea.vim.KeyHandler
+import com.maddyhome.idea.vim.macro.VimMacro
+import com.maddyhome.idea.vim.macro.VimMacroBase
+import com.maddyhome.idea.vim.key.KeySource
 import com.maddyhome.idea.vim.register.VimRegisterGroup
 import com.maddyhome.idea.vim.register.VimRegisterGroupBase
 import com.maddyhome.idea.vim.history.VimHistory
@@ -237,10 +241,10 @@ class HeadlessInjector : HeadlessInjectorBase() {
       override fun reformatCode(editor: VimEditor, start: Int, end: Int) =
         TODO("headless host cannot reformat code")
 
-      // The typing path: these hand a character to the editor so it can run its own
-      // auto-indent, bracket matching and completion. There is no such editor here.
+      // Backspace and auto-indent still go through the editor's own typing. Nothing headless
+      // has asked for either, and both are more than inserting a character.
       override fun processBackspace(editor: VimEditor, context: ExecutionContext) =
-        TODO("headless host has no typing path")
+        TODO("headless host has no backspace path")
 
       override fun autoIndentRange(
         editor: VimEditor,
@@ -249,11 +253,26 @@ class HeadlessInjector : HeadlessInjectorBase() {
         carets: List<VimCaret>,
       ) = TODO("headless host cannot auto-indent")
 
-      override fun type(vimEditor: VimEditor, context: ExecutionContext, key: Char) =
-        TODO("headless host has no typing path")
+      /**
+       * Inserts the character. Vim does that and nothing else; the IDE's auto-indent and bracket
+       * matching are what a host with an editor of its own adds on top, and there is none here.
+       * An abbreviation still expands, which is the engine's own rule and runs before the character.
+       */
+      override fun type(vimEditor: VimEditor, context: ExecutionContext, key: Char) {
+        tryExpandAbbreviation(vimEditor, key)
+        type(vimEditor, context, key.toString())
+      }
 
-      override fun type(vimEditor: VimEditor, context: ExecutionContext, string: String) =
-        TODO("headless host has no typing path")
+      override fun type(vimEditor: VimEditor, context: ExecutionContext, string: String) {
+        if (string.isEmpty()) return
+        val editor = vimEditor as? TestVimEditor ?: return
+        // Later carets first, so an insert does not shift an offset we have not applied yet.
+        for (caret in editor.carets().sortedByDescending { it.offset }) {
+          val at = caret.offset
+          editor.insertText(caret, at, string)
+          caret.moveToInlayAwareOffset(at + string.length)
+        }
+      }
     }
   }
 
@@ -301,6 +320,40 @@ class HeadlessInjector : HeadlessInjectorBase() {
   override val registerGroup: VimRegisterGroup by lazy { object : VimRegisterGroupBase() {} }
 
   override val registerGroupIfCreated: VimRegisterGroup? get() = registerGroup
+
+  /**
+   * Recording and playback. `q` stores keys in a register, which the register group already does,
+   * and `@` feeds them back through the key handler. The redo buffer asks [VimMacro.isExecutingMacro]
+   * while a change is recorded, so a host that throws there cannot repeat an insert at all.
+   *
+   * The loop is the one the VS Code host uses. Nothing here follows the caret into another file.
+   */
+  override val macro: VimMacro by lazy {
+    object : VimMacroBase() {
+      override fun playbackKeys(editor: VimEditor, context: ExecutionContext, total: Int) {
+        val handler = KeyHandler.getInstance()
+        val keyStack = handler.keyStack
+        if (!keyStack.hasStroke()) {
+          keyStack.removeFirst()
+          return
+        }
+        try {
+          repeat(total) {
+            try {
+              while (keyStack.hasStroke()) {
+                handler.handleKey(editor, keyStack.feedStroke(), KeySource.TYPED, context, handler.keyHandlerState)
+                if (this@HeadlessInjector.messages.isError()) return
+              }
+            } finally {
+              keyStack.resetFirst()
+            }
+          }
+        } finally {
+          keyStack.removeFirst()
+        }
+      }
+    }
+  }
 
   /**
    * An in-memory clipboard with no system behind it.

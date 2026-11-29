@@ -122,6 +122,7 @@ class TestVimEditor(
    * lets `:global d` step over a line another `:global d` already took.
    */
   private fun edit(from: Int, to: Int, replacement: String) {
+    val old = text.substring(from, to)
     setText(text.substring(0, from) + replacement + text.substring(to))
     val delta = replacement.length - (to - from)
     for (marker in markers) {
@@ -130,7 +131,14 @@ class TestVimEditor(
         marker.offset >= to -> marker.offset += delta
       }
     }
+    if (changeListeners.isNotEmpty()) {
+      val change = ChangesListener.Change(old, replacement, from)
+      for (listener in changeListeners.toList()) listener.documentChanged(change)
+    }
   }
+
+  /** Listeners the change group registers while Insert mode is collecting what a count will repeat. */
+  private val changeListeners = mutableListOf<ChangesListener>()
 
   /**
    * Appends a line, returning the offset of its start. Vim's `addLine` is used for `o` and `O`; a
@@ -289,7 +297,13 @@ class TestVimEditor(
    */
   override fun getPath(): String = path
   override fun extractProtocol(): String? = TODO("TestVimEditor.extractProtocol is not implemented yet")
-  override fun exitInsertMode(context: ExecutionContext): Unit = TODO("TestVimEditor.exitInsertMode is not implemented yet")
+  /**
+   * Leaving Insert mode. A headless editor has no insert state of its own, so this is the engine's
+   * `processEscape`, which steps the caret back and records the `^` mark.
+   */
+  override fun exitInsertMode(context: ExecutionContext) {
+    injector.changeGroup.processEscape(this, context)
+  }
   override fun exitSelectModeNative(adjustCaret: Boolean): Unit = TODO("TestVimEditor.exitSelectModeNative is not implemented yet")
   /** No live templates without an IDE that has them. */
   override fun isTemplateActive(): Boolean = false
@@ -301,7 +315,14 @@ class TestVimEditor(
   override fun hasUnsavedChanges(): Boolean = false
 
   override fun getLastVisualLineColumnNumber(line: Int): Int = TODO("TestVimEditor.getLastVisualLineColumnNumber is not implemented yet")
-  override fun createLiveMarker(start: Int, end: Int): LiveRange = TODO("TestVimEditor.createLiveMarker is not implemented yet")
+  /**
+   * A range that stays where it was taken. Insert mode records one at the caret on the way in, and
+   * the offset it wants is that starting point, which an edit does not move.
+   */
+  override fun createLiveMarker(start: Int, end: Int): LiveRange = object : LiveRange {
+    override val startOffset: Int = start
+    override val endOffset: Int = end
+  }
   /**
    * Spaces, because a host with no `'expandtab'` has nothing to consult about tabs.
    *
@@ -385,7 +406,8 @@ class TestVimEditor(
   override var insertMode: Boolean = false
 
   /**
-   * A document with no guards and no listeners, which is the whole of what a headless one is.
+   * A document with no guards. Listeners are told about each edit, which is how an insert count
+   * learns the characters to repeat: the change group registers one for the length of Insert mode.
    *
    * It exists because the put machinery asks a document whether an offset is guarded - notebook
    * cells have such a guard and a plain buffer does not - and that one question was enough to make
@@ -393,8 +415,13 @@ class TestVimEditor(
    * working perfectly well in both real hosts.
    */
   override val document: VimDocument = object : VimDocument {
-    override fun addChangeListener(listener: ChangesListener) {}
-    override fun removeChangeListener(listener: ChangesListener) {}
+    override fun addChangeListener(listener: ChangesListener) {
+      changeListeners += listener
+    }
+
+    override fun removeChangeListener(listener: ChangesListener) {
+      changeListeners -= listener
+    }
     override fun getOffsetGuard(offset: Int): LiveRange? = null
     override fun getRangeGuard(start: Int, end: Int): LiveRange? = null
   }

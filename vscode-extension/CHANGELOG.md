@@ -6,6 +6,11 @@ The Marketplace renders this file on the extension's page, under Changelog.
 
 ### Fixed
 
+- **`.` after `gi` jumped back to the previous insert.** Vim repeats that insert as `i` at the
+  caret, so `giX<Esc>j.` types on the line you moved to. The repeat ran `gi` again and typed
+  beside the first change. It now types where the caret is. A mapping that runs `gi` repeats
+  the same way, and a count in front of it is kept.
+
 - **`3rX` left the caret on the first character it replaced.** Vim leaves it on the last one, so
   the following `l` and `.` both landed one column too far left. The caret now sits on the last
   replaced character. A count of one stays where it was.
