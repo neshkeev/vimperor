@@ -6,6 +6,11 @@ The Marketplace renders this file on the extension's page, under Changelog.
 
 ### Fixed
 
+- **`viw` with `selection=exclusive` dropped the last character.** The caret sits one past the
+  end of an exclusive selection, and a text object left it on the last character, so `va'` missed
+  the closing quote and `viw` the last letter. The caret now sits past the object. A repeated
+  `iw` still extends from the real end.
+
 - **`.` after `gi` jumped back to the previous insert.** Vim repeats that insert as `i` at the
   caret, so `giX<Esc>j.` types on the line you moved to. The repeat ran `gi` again and typed
   beside the first change. It now types where the caret is. A mapping that runs `gi` repeats

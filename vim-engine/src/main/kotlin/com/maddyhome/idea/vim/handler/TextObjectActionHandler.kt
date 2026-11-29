@@ -90,10 +90,30 @@ abstract class TextObjectActionHandler : EditorActionHandlerBase(true) {
   ): Boolean {
     if (!editor.inVisualMode) return true
 
-    val range = getRange(editor, caret, context, operatorArguments.count1, operatorArguments.count0) ?: return false
+    // With 'selection'=exclusive the caret sits one past the last selected character, and that
+    // character is not part of the selection. A text object that leaves the caret on its last
+    // character therefore drops it: `va'` misses the closing quote and `viw` the last letter.
+    // Measure a repeated object from the real end, then put the caret back past the new end when
+    // the selection grows forward. Growing backwards already has the caret on the character it
+    // occupies, and a linewise object does not use this adjustment.
+    val exclusiveSelection = injector.visualMotionGroup.exclusiveSelection
+    val originalOffset = caret.offset
+    val caretAfterSelection = exclusiveSelection &&
+      editor.mode.selectionType == SelectionType.CHARACTER_WISE &&
+      originalOffset > caret.vimSelectionStart
+    if (caretAfterSelection) {
+      caret.moveToOffset(originalOffset - 1)
+    }
 
-    val newstart = if (caret.offset >= caret.vimSelectionStart) range.startOffset else range.endOffsetInclusive
-    val newend = if (caret.offset >= caret.vimSelectionStart) range.endOffsetInclusive else range.startOffset
+    val range = getRange(editor, caret, context, operatorArguments.count1, operatorArguments.count0)
+    if (range == null) {
+      if (caretAfterSelection) caret.moveToOffset(originalOffset)
+      return false
+    }
+
+    val forward = caret.offset >= caret.vimSelectionStart
+    val newstart = if (forward) range.startOffset else range.endOffsetInclusive
+    val newend = if (forward) range.endOffsetInclusive else range.startOffset
 
     /**
      * There are two cases when the selection changes it's origin:
@@ -110,7 +130,11 @@ abstract class TextObjectActionHandler : EditorActionHandlerBase(true) {
       injector.visualMotionGroup.toggleVisual(editor, 1, 0, SelectionType.CHARACTER_WISE)
     }
 
-    caret.moveToOffset(newend)
+    if (exclusiveSelection && forward && editor.mode.selectionType == SelectionType.CHARACTER_WISE) {
+      caret.moveToOffset(newend + 1)
+    } else {
+      caret.moveToOffset(newend)
+    }
 
     return true
   }
