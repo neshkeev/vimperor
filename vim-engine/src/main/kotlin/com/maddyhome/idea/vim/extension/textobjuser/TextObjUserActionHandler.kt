@@ -15,6 +15,7 @@ import com.maddyhome.idea.vim.command.TextObjectVisualType
 import com.maddyhome.idea.vim.common.TextRange
 import com.maddyhome.idea.vim.handler.TextObjectActionHandler
 import com.maddyhome.idea.vim.regexp.VimRegex
+import com.maddyhome.idea.vim.regexp.match.VimMatchResult
 import com.maddyhome.idea.vim.state.mode.SelectionType
 
 /**
@@ -62,16 +63,24 @@ internal class TextObjUserActionHandler(
    * Selects text delimited by a [header, footer] pair of patterns. "select-a" ([isInner] `false`) spans the delimiters,
    * from the header start to the footer end; "select-i" spans only the text between them, from the header end to the
    * footer start.
+   *
+   * The pair around the caret is the header at or before it whose footer still reaches past it, so the caret may sit
+   * on the header, the text between, or the footer. A pair that has already ended is behind the caret. The next pair
+   * ahead is used instead, and with none ahead nothing is selected.
    */
   private fun pairPatternRange(editor: VimEditor, caretOffset: Int): TextRange? {
-    // The header at or before the cursor (so the cursor may sit on the header, the enclosed text, or the footer),
-    // falling back to the next header ahead of the cursor.
     val headers = VimRegex(patterns[0]).findAll(editor)
-    val header = headers.lastOrNull { it.range.startOffset <= caretOffset }
-      ?: headers.firstOrNull { it.range.startOffset >= caretOffset }
-      ?: return null
-    val footer = VimRegex(patterns[1]).findAll(editor)
-      .firstOrNull { it.range.startOffset >= header.range.endOffset }
+    val footers = VimRegex(patterns[1]).findAll(editor)
+    fun footerFor(header: VimMatchResult.Success) =
+      footers.firstOrNull { it.range.startOffset >= header.range.endOffset }
+
+    // `endOffset` is exclusive, so the footer still contains the caret while it is strictly past it.
+    val enclosing = headers.lastOrNull { it.range.startOffset <= caretOffset }
+      ?.let { header -> footerFor(header)?.let { footer -> header to footer } }
+      ?.takeIf { (_, footer) -> footer.range.endOffset > caretOffset }
+    val (header, footer) = enclosing
+      ?: headers.firstOrNull { it.range.startOffset > caretOffset }
+        ?.let { header -> footerFor(header)?.let { footer -> header to footer } }
       ?: return null
 
     return if (isInner) {

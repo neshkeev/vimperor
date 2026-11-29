@@ -6,6 +6,11 @@ The Marketplace renders this file on the extension's page, under Changelog.
 
 ### Fixed
 
+- **`daA` deleted a pair that had already ended.** A `[header, footer]` text object took the header
+  at or before the caret even when its footer was behind the caret too, so
+  `<<first>> mid|dle <<second>>` lost `<<first>>`. The pair is used only while it still contains
+  the caret. Otherwise the next pair ahead is taken, and with none ahead nothing is selected.
+
 - **`viw` with `selection=exclusive` dropped the last character.** The caret sits one past the
   end of an exclusive selection, and a text object left it on the last character, so `va'` missed
   the closing quote and `viw` the last letter. The caret now sits past the object. A repeated

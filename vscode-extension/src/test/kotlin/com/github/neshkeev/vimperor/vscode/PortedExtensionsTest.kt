@@ -43,6 +43,7 @@ class PortedExtensionsTest {
     }
 
     fun type(text: String) = text.forEach { host.type(fake, it.toString()) }
+    fun move(offset: Int) = host.editorFor(fake).primaryCaret().moveToOffset(offset)
     fun script(line: String) =
       injector.vimscriptExecutor.execute(line, host.editorFor(fake), VsCodeExecutionContext, skipHistory = true)
 
@@ -1431,6 +1432,84 @@ class PortedExtensionsTest {
     session.type("dab")
 
     assertEquals("x  y\n", session.content)
+  }
+
+  /**
+   * The caret may sit on the closing delimiter. That pair still contains the caret, so the outer
+   * object takes the delimiters with it.
+   */
+  @Test
+  fun `test a pair is taken when the caret sits on its footer`() {
+    val text = "prefix <<inner>> suffix\n"
+    val session = Session(text, "textobj-user")
+    val spec = "{'pattern': ['<<', '>>'], 'select-a': 'aA', 'select-i': 'iA'}"
+
+    session.script("call textobj#user#plugin('braces', {'angle': $spec})")
+    session.move(text.indexOf(">>") + 1)
+    session.type("daA")
+
+    assertEquals("prefix  suffix\n", session.content)
+    assertEquals("prefix ".length, session.caret)
+    assertEquals(Mode.NORMAL(), session.mode)
+  }
+
+  /**
+   * A header at or before the caret used to win even when its footer had already ended, so `daA`
+   * on `<<first>> mid|dle <<second>>` deleted `<<first>>`. The pair ahead is the one that contains
+   * the caret.
+   */
+  @Test
+  fun `test a pair that has already ended is left for the one ahead`() {
+    val text = "<<first>> middle <<second>> end\n"
+    val session = Session(text, "textobj-user")
+    val spec = "{'pattern': ['<<', '>>'], 'select-a': 'aA', 'select-i': 'iA'}"
+
+    session.script("call textobj#user#plugin('braces', {'angle': $spec})")
+    session.move(text.indexOf("dle"))
+    session.type("daA")
+
+    assertEquals("<<first>> middle  end\n", session.content)
+    assertEquals("<<first>> middle ".length, session.caret)
+    assertEquals(Mode.NORMAL(), session.mode)
+  }
+
+  /**
+   * The only pair is already finished. There is nothing ahead of the caret, so the operator
+   * selects nothing.
+   */
+  @Test
+  fun `test a finished pair with nothing ahead is not selected`() {
+    val text = "<<first>> middle\n"
+    val session = Session(text, "textobj-user")
+    val spec = "{'pattern': ['<<', '>>'], 'select-a': 'aA', 'select-i': 'iA'}"
+
+    session.script("call textobj#user#plugin('braces', {'angle': $spec})")
+    session.move(text.indexOf("dle"))
+    session.type("daA")
+
+    assertEquals(text, session.content)
+    assertEquals(text.indexOf("dle"), session.caret)
+    assertEquals(Mode.NORMAL(), session.mode)
+  }
+
+  /**
+   * `endOffset` is exclusive. The character just after the footer is not part of the pair, and a
+   * comparison that used `>=` would still delete it.
+   */
+  @Test
+  fun `test a pair the caret has just left is not selected`() {
+    val text = "<<first>> middle\n"
+    val session = Session(text, "textobj-user")
+    val spec = "{'pattern': ['<<', '>>'], 'select-a': 'aA', 'select-i': 'iA'}"
+
+    session.script("call textobj#user#plugin('braces', {'angle': $spec})")
+    val justAfter = text.indexOf(">>") + 2
+    session.move(justAfter)
+    session.type("daA")
+
+    assertEquals(text, session.content)
+    assertEquals(justAfter, session.caret)
+    assertEquals(Mode.NORMAL(), session.mode)
   }
 
   /** `move-n` is a motion rather than a text object, so it is mapped in normal mode as well. */
