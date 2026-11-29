@@ -377,6 +377,8 @@ class CommandBuilder private constructor(
   fun buildCommand(): Command {
     val rawCount = calculateCount0Snapshot()
     val command = Command(selectedRegister, rawCount, action!!, argument, action!!.type, action?.flags ?: noneOfEnum())
+    // A motion that is the argument of an operator is never built as its own Command, so run its `process` hook here.
+    (argument as? Argument.Motion)?.motion?.process(command)
     resetAll(keyStrokeTrie)
     return command
   }

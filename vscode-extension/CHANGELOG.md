@@ -2,6 +2,18 @@
 
 The Marketplace renders this file on the extension's page, under Changelog.
 
+## [Unreleased]
+
+### Fixed
+
+- **`d%` deleted the whole line after a counted `%`.** `25%` and then `d%` on `Foo[Bar]` left
+  nothing. A counted `%` jumps to a line and is linewise, and that type stayed on the action. The
+  next `d%` is a bracket jump. It is inclusive again, and deletes the pair.
+
+- **`d100%` left the end of the last line.** The count belongs to the delete, and a counted `%`
+  is linewise, but that decision never ran, so the delete stopped on the first character of the
+  target line. It now removes every line.
+
 ## [0.0.17] - 2026-11-22
 
 ### Added
