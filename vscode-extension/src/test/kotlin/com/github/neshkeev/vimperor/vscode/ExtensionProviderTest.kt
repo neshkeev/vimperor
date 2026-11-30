@@ -176,6 +176,7 @@ class ExtensionProviderTest {
     assertEquals("textobj-quote", registrator.getExtensionNameByAlias("preservim/vim-textobj-quote"))
     assertEquals("textobj-quote", registrator.getExtensionNameByAlias("reedes/vim-textobj-quote"))
     assertEquals("lion", registrator.getExtensionNameByAlias("tommcdo/vim-lion"))
+    assertEquals("expand-region", registrator.getExtensionNameByAlias("terryma/vim-expand-region"))
   }
 
   /** And the resolved name has to name something, which is the half an alias table cannot check. */
@@ -193,6 +194,7 @@ class ExtensionProviderTest {
       "easymotion/vim-easymotion",
       "preservim/vim-textobj-quote",
       "tommcdo/vim-lion",
+      "terryma/vim-expand-region",
     )
     repositories.forEach {
       assertTrue(injector.extensionRegistrator.setOptionByPluginAlias(it), "`Plug '$it'` enabled nothing")

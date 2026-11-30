@@ -50,6 +50,11 @@
     "className": "com.maddyhome.idea.vim.extension.exchange.ExchangeKt"
   },
   {
+    "extensionName": "expand-region",
+    "functionName": "init",
+    "className": "com.maddyhome.idea.vim.extension.expandregion.ExpandRegionKt"
+  },
+  {
     "extensionName": "functextobj",
     "functionName": "init",
     "className": "com.maddyhome.idea.vim.extension.functextobj.FuncTextObjectKt"

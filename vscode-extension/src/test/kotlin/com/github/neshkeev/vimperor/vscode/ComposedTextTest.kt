@@ -69,6 +69,36 @@ class ComposedTextTest {
   }
 
   @Test
+  fun `test a plus repeated with no composition start is one press`() {
+    val (host, _) = session("hello")
+
+    val decision = host.compositionUpdated("++", 0)
+
+    assertIs<ComposedTextDecision.Commit>(decision)
+    assertEquals("+", decision.text)
+  }
+
+  @Test
+  fun `test a held plus is committed as one press`() {
+    val (host, _) = session("hello")
+
+    val decision = host.compose(listOf("+", "++"))
+
+    assertIs<ComposedTextDecision.Commit>(decision)
+    assertEquals("+", decision.text, "a repeated + in one composition is one press")
+  }
+
+  @Test
+  fun `test a composition of two different characters is kept whole`() {
+    val (host, _) = session("hello")
+
+    val decision = host.compose(listOf("d", "dd"))
+
+    assertIs<ComposedTextDecision.Commit>(decision)
+    assertEquals("dd", decision.text)
+  }
+
+  @Test
   fun `test a dead key does not replace the Visual selection`() {
     val (host, fake, _) = session("'sample text'")
     host.keys(fake, "ll")

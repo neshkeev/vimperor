@@ -136,7 +136,7 @@ internal class ComposedText {
     if (!sawStart && composed.isNotEmpty()) {
       val typed = if (text.length > replacePrevious) text.drop(replacePrevious) else text
       forget()
-      return ComposedTextDecision.Commit(typed)
+      return ComposedTextDecision.Commit(oneGesture(typed))
     }
     return ComposedTextDecision.KeepOut
   }
@@ -149,8 +149,24 @@ internal class ComposedText {
     return when {
       keeping != true -> ComposedTextDecision.HandToVsCode
       committed.isEmpty() -> ComposedTextDecision.KeepOut
-      else -> ComposedTextDecision.Commit(committed)
+      else -> ComposedTextDecision.Commit(oneGesture(committed))
     }
+  }
+
+  /**
+   * A held `+` or `_` is one gesture, and the input method reports it as the character repeated.
+   *
+   * Each copy would be a command. Typed one at a time they arrive as separate `type` events and run
+   * one after another, which is what a second deliberate press is. A composition delivers the whole
+   * run at once, inside the command that has not returned yet, so every copy runs before the screen
+   * can show the first. `+` then grows twice and lands on the largest region. One character is the
+   * press the user made.
+   */
+  private fun oneGesture(text: String): String {
+    if (text.length > 1 && (text[0] == '+' || text[0] == '_') && text.all { it == text[0] }) {
+      return text.substring(0, 1)
+    }
+    return text
   }
 
   /** Between hosts and between tests. A new host is a new session and cannot be mid-composition. */

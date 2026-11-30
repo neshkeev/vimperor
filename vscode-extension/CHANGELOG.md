@@ -4,7 +4,23 @@ The Marketplace renders this file on the extension's page, under Changelog.
 
 ## [Unreleased]
 
+### Added
+
+- **`+` grows the selection.** Each press takes the next larger text object around the caret —
+  the word, then the quotes, then the brackets, then the paragraph — and `_` shrinks it back.
+  Turn it on with `set expand-region` or `Plug 'terryma/vim-expand-region'`. The text objects are
+  `g:expand_region_text_objects`, and `g:expand_region_use_select_mode` finishes in Select mode.
+
 ### Fixed
+
+- **`V` then `+` shrank the line.** The caret was on the indent, and `+` took that smallest text
+  object even though the line was already selected. `+` now takes the next region that contains
+  the selection. On `let x = { … }` that is the paragraph.
+
+- **`+` jumped to the whole paragraph after `_` had shrunk back.** A held `+` arrives as one
+  composition of `++`, and both copies grew before the line in between was drawn. The press now
+  grows once. A `+` on a selection that is already the smallest region grows too, instead of
+  selecting it again.
 
 - **`daA` deleted a pair that had already ended.** A `[header, footer]` text object took the header
   at or before the caret even when its footer was behind the caret too, so

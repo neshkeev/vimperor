@@ -20,6 +20,7 @@ import com.maddyhome.idea.vim.extension.commentary.COMMENTARY_COMMAND
 import com.maddyhome.idea.vim.extension.commentary.init as commentaryInit
 import com.maddyhome.idea.vim.extension.exchange.disposeExchange
 import com.maddyhome.idea.vim.extension.exchange.init as exchangeInit
+import com.maddyhome.idea.vim.extension.expandregion.init as expandRegionInit
 import com.maddyhome.idea.vim.extension.functextobj.init as funcTextObjInit
 import com.maddyhome.idea.vim.extension.highlightedyank.disposeHighlightedYank
 import com.maddyhome.idea.vim.extension.highlightedyank.init as highlightedYankInit
@@ -191,6 +192,10 @@ internal object VsCodeExtensions {
     // and `gL` lines up the text after the character. The character arrives through modal input,
     // the same way surround's pair does, because the read cannot block.
     "lion" to { api -> api.lionInit() },
+
+    // `vim-expand-region`: `+` selects the smallest text object around the caret and grows it,
+    // `_` shrinks it. The regions are whatever the configured text objects select from here.
+    "expand-region" to { api -> api.expandRegionInit() },
 
     // `vim-exchange`: `cx{motion}` marks a region, `cx` on a second one swaps the two. `cxx` for
     // lines, `X` in visual, `cxc` to forget the mark.
@@ -572,6 +577,7 @@ internal class VsCodeExtensionRegistrator : VimExtensionRegistrator {
       "vim-easymotion" to "easymotion",
       "IdeaVim-EasyMotion" to "easymotion",
       "vim-exchange" to "exchange",
+      "vim-expand-region" to "expand-region",
       "vim-textobj-function" to "functextobj",
       "clever-f.vim" to "clever-f",
       "vim-highlightedyank" to "highlightedyank",
