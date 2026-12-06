@@ -218,12 +218,22 @@ internal class VsCodeActionExecutor(private val host: HostCommandRunner) : VimAc
   }
 
   /**
-   * Whether the *host* consumed Escape. IntelliJ runs its own Escape action first, so that closing
-   * a completion popup does not also leave insert mode. VS Code settles that with `when` clauses in
-   * its keybindings rather than by asking an extension, so nothing is consumed here and the engine
-   * goes on to treat Escape as Vim's.
+   * Whether the host consumed Escape in Normal mode.
+   *
+   * IdeaVim hands this to IntelliJ's `EditorEscape`, and that action is what leaves a single caret
+   * after an Alt-click. This host owns the key, so the same answer has to be given here.
+   * `EditorResetConsumer` asks, and beeps when the answer is no.
+   *
+   * With several carets the primary stays and the others go. The primary is the one the window
+   * already calls primary, which for a click is the caret that was there first. With one caret
+   * there is nothing for the host to do, and the beep stands. Insert, Replace and Visual handle
+   * Escape themselves; a second press, back in Normal, is what drops the carets those modes kept.
    */
-  override fun executeEsc(editor: VimEditor, context: ExecutionContext): Boolean = false
+  override fun executeEsc(editor: VimEditor, context: ExecutionContext): Boolean {
+    if (editor.carets().size <= 1) return false
+    editor.removeSecondaryCarets()
+    return true
+  }
 
   /**
    * A VS Code command, as the `NativeAction` the engine's `:action` asks for.

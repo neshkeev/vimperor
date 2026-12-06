@@ -11,6 +11,9 @@ The Marketplace renders this file on the extension's page, under Changelog.
 
 ### Fixed
 
+- **Escape leaves one caret.** A second caret from the mouse stayed after `<Esc>`, and the next
+  motion moved both. `<Esc>` in Normal mode keeps the primary caret and drops the rest.
+
 - **Backspace in Replace mode left a character that had moved.** Typing at a second caret and then
   inserting text at the first pushed the second character along. Backspace put the first caret's
   character back and left the second. It restores both.

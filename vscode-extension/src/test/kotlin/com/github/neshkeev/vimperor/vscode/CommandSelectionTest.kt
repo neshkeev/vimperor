@@ -62,9 +62,9 @@ class CommandSelectionTest {
   }
 
   /**
-   * Visual block is one selection per line. Undo restores all of them, and Normal mode keeps the
-   * one on the first line of the change. Leaving the rest is a caret on every line, and `<Esc>`
-   * has nothing to clear: Normal mode does not drop carets.
+   * Visual block is one selection per line. Undo restores all of them, and this keeps the caret on
+   * the first line of the change. Escape in Normal mode would keep the primary instead, and a
+   * downward block puts that primary on the last line.
    */
   @Test
   fun `test a restored block leaves the caret on its first line`() {

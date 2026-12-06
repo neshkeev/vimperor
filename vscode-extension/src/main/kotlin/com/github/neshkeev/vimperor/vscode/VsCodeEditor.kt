@@ -674,9 +674,9 @@ class VsCodeEditor(val nativeEditor: TextEditor) : VimEditorBase(), MutableVimEd
     // the change. Five fixtures, all of them `V`-mode operators followed by `u`.
     //
     // A block is one selection per line, and the same undo restores every one of them. Collapsing
-    // each in place left a caret on every line of the block, and `<Esc>` cannot clear them: Normal
-    // mode never has a selection to leave, so it has no answer for carets that should not be there.
-    // One caret survives, on the earliest start, which is the first line of the change.
+    // each in place left a caret on every line of the block. Escape in Normal mode drops the extra
+    // carets, and the one it keeps is the primary, which a downward block puts on the last line.
+    // The undo wants the first line of the change, so one caret is kept here, on the earliest start.
     val keeper = vimCarets.filter { it.hasSelection() }.minBy { it.selectionStart }
     keeper.moveToOffsetNative(keeper.selectionStart)
     keeper.removeSelection()
