@@ -40,7 +40,8 @@ These work from any editor, and act on VS Code's Explorer:
 A key pressed in VS Code's sidebar never reaches an extension, so these keys are keybindings in Vimperor's
 manifest, each running one of VS Code's own commands. They apply while the Explorer has focus and no input box
 is open, and only while NERDTree is enabled. The `g:NERDTreeMap*` variables cannot change them; to use other
-keys, change the bindings in VS Code's *Keyboard Shortcuts*.
+keys, change the bindings in VS Code's *Keyboard Shortcuts*. `<C-x>` is cut because `x` closes the current
+directory. Moving cut onto `x` is the same Keyboard Shortcuts change, and `g:NERDTreeMapCut` does not do it.
 
 | Key     | Description                                        | VS Code command                               |
 |---------|----------------------------------------------------|-----------------------------------------------|
@@ -58,8 +59,9 @@ keys, change the bindings in VS Code's *Keyboard Shortcuts*.
 | `n`     | Create File                                        | `explorer.newFile`                            |
 | `N`     | Create Directory                                   | `explorer.newFolder`                          |
 | `d`     | Delete file or directory                           | `deleteFile`                                  |
+| `<C-x>` | Cut file or directory, so `v` can move it          | `filesExplorer.cut`                           |
 | `y`     | Copy file or directory                             | `filesExplorer.copy`                          |
-| `v`     | Paste what was copied                              | `filesExplorer.paste`                         |
+| `v`     | Paste what was cut or copied                       | `filesExplorer.paste`                         |
 | `<C-R>` | Rename file or directory                           | `renameFile`                                  |
 
 Not every VS Code build has `list.expandAll`. When it is missing, Vimperor lists it among the commands it could

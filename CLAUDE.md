@@ -805,7 +805,7 @@ file, and an ungated binding would arm it for everyone who installs the extensio
 `NerdTreeManifestTest` exists to say so, and the stub host now checks that any binding
 running a *VS Code* command is gated at all.
 
-Seventeen of the thirty keys have honest equivalents. The other thirteen are listed
+Eighteen keys have honest equivalents, the extra one being `<C-x>` cut (`filesExplorer.cut`). `x` stays close-directory. The other thirteen are listed
 with their reasons in `NerdTreeManifestTest` - mostly depth-aware navigation (`p`,
 `P`, `J`, `K`, `<C-J>`, `<C-K>`), which VS Code's list commands do not have, and
 changing the tree's root (`C`, `u`, `cd`), which its Explorer does not allow.

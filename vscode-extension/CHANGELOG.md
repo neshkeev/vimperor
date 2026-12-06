@@ -2,6 +2,13 @@
 
 The Marketplace renders this file on the extension's page, under Changelog.
 
+## [Unreleased]
+
+### Added
+
+- **`<C-x>` in the Explorer cuts the file.** With NERDTree on, it marks the selected file or
+  directory, and `v` pastes it somewhere else, which moves it. `x` still closes the directory.
+
 ## [0.0.18] - 2026-11-30
 
 ### Added

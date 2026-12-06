@@ -117,6 +117,8 @@ private const val GATE = "explorerViewletFocus && !inputFocus && vimperor.nerdtr
  *    workspace folder and an extension cannot move it.
  */
 private val SUPPORTED: Map<String, String> = mapOf(
+  // `<C-x>` cuts. `x` stays `list.collapse`, which is NERDTree's own key for closing a directory.
+  "ctrl+x" to "filesExplorer.cut",
   "ctrl+r" to "renameFile",
   "d" to "deleteFile",
   "g g" to "list.focusFirst",

@@ -129,8 +129,8 @@ workbench.
 
 `NERDTree` is bundled but is half an extension. Its ex commands work; the keys it maps
 *inside* the tree are declared in `package.json` rather than by the engine, because a
-key pressed in VS Code's sidebar never reaches an extension. Seventeen of the thirty
-have equivalents.
+key pressed in VS Code's sidebar never reaches an extension. Eighteen have
+equivalents, including `<C-x>` to cut a file so `v` can move it.
 
 [`vscode-extension/DEVELOPMENT.md`](vscode-extension/DEVELOPMENT.md) is the real account: what
 works, how it is tested, and what only a real window found.

@@ -560,6 +560,11 @@
         "when": "explorerViewletFocus && !inputFocus && vimperor.nerdtree"
       },
       {
+        "key": "ctrl+x",
+        "command": "filesExplorer.cut",
+        "when": "explorerViewletFocus && !inputFocus && vimperor.nerdtree"
+      },
+      {
         "key": "y",
         "command": "filesExplorer.copy",
         "when": "explorerViewletFocus && !inputFocus && vimperor.nerdtree"
