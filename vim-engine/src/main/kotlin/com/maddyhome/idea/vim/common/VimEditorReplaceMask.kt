@@ -20,9 +20,26 @@ sealed interface ReplaceModeEdit {
 
 /**
  * Vim's replace stack, keyed by the offset of the typed character rather than by insertion order.
+ *
+ * Each edit's position is a live marker, so it follows the character when other text moves it, a
+ * second caret inserting in front of this one for instance. The marker cannot be a hash key. Its
+ * hash is its offsets, and those change while the entry is stored, so `remove` looks in the new
+ * bucket and misses. Backspace then restores nothing. The edits are a list, looked up by the
+ * marker's current offset.
  */
 class VimEditorReplaceMask(private val editor: VimEditor) {
-  private val edits = mutableMapOf<LiveRange, ReplaceModeEdit>()
+  private class RecordedEdit(val position: LiveRange, val edit: ReplaceModeEdit)
+
+  private val edits = mutableListOf<RecordedEdit>()
+
+  /**
+   * Markers that have left the stack and are still being moved on every edit.
+   *
+   * A host drops a mask's markers when the mask is cleared, and only then. A marker taken off
+   * [edits], because backspace found it or a later character was recorded at the same offset, has
+   * to stay reachable until that happens, or it is work added to every keystroke afterwards.
+   */
+  private val spent = mutableListOf<LiveRange>()
 
   fun recordTypedCharacterAtCaret() {
     for (caret in editor.carets()) {
@@ -75,25 +92,28 @@ class VimEditorReplaceMask(private val editor: VimEditor) {
   /**
    * The edit recorded at [offset], removed.
    *
-   * Searched for rather than looked up, which is not a pessimisation: building a key means asking
-   * the editor for a *live marker*, and a live marker is something the host then has to move on
-   * every subsequent edit. One per backspace, for a probe that is discarded on the next line. A
-   * replace-mode stack holds a handful of entries, so scanning them costs nothing that matters.
-   *
-   * It also removes a trap. This used to depend on two markers over the same span comparing equal,
-   * which is true of IntelliJ's range markers and was not true of the VS Code host's until a
-   * fixture caught it - backspace in replace mode silently restored nothing for a whole phase.
+   * The newest one, when more than one marker now sits there. Scanning the list is the lookup:
+   * building a fresh marker to use as a key would be a marker the host then moves forever, and a
+   * hash of the stored marker is wrong the moment the marker moves.
    */
   fun popEditAt(offset: Int): ReplaceModeEdit? {
-    val key = edits.keys.firstOrNull { it.startOffset == offset && it.endOffset == offset } ?: return null
-    return edits.remove(key)
+    val index = edits.indexOfLast { it.position.startOffset == offset }
+    if (index < 0) return null
+    val recorded = edits.removeAt(index)
+    spent += recorded.position
+    return recorded.edit
   }
 
   /** The markers this mask is keeping alive, so that a host can stop tracking them with it. */
-  val markers: Collection<LiveRange> get() = edits.keys
+  val markers: Collection<LiveRange> get() = edits.map { it.position } + spent
 
   private fun record(offset: Int, edit: ReplaceModeEdit) {
-    edits[editor.createLiveMarker(offset, offset)] = edit
+    val previous = edits.filter { it.position.startOffset == offset }
+    if (previous.isNotEmpty()) {
+      spent += previous.map { it.position }
+      edits.removeAll { it.position.startOffset == offset }
+    }
+    edits += RecordedEdit(editor.createLiveMarker(offset, offset), edit)
   }
 }
 
