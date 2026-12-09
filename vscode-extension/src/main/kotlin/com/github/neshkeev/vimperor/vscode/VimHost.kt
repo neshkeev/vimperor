@@ -743,6 +743,11 @@ class VimHost(
       }
       ready = false
       val caretBefore = editor.primaryCaret().offset
+      val placeBefore = editor.primaryCaret().getBufferPosition()
+      // Identity, not equality. Saving a jump from a place already at the end of the list removes
+      // that jump and appends a new one that compares equal, so a second `#` from the same line
+      // would look like a list that had not changed.
+      val jumpBefore = injector.jumpService.getJumps(editor.projectId).lastOrNull()
       if (fromUser) {
         handler.handleUserKey(editor, stroke, VsCodeExecutionContext, state)
       } else {
@@ -765,6 +770,17 @@ class VimHost(
       // which is what this is; see `VimCaretMovedListener`.
       if (caretAfter != caretBefore) {
         injector.listenersNotifier.notifyCaretMoved(editor, caretBefore, caretAfter)
+      }
+      // `#` saves where the caret was and then moves it. The selection that comes back is this
+      // host's own push, so it is not a click and was never stored — `<C-o>` stepped past the
+      // search to whatever click was older. A jump is the place. `j` does not save one.
+      val jumpAfter = injector.jumpService.getJumps(editor.projectId).lastOrNull()
+      if (!caretHistory.applying && jumpAfter !== jumpBefore) {
+        val placeAfter = editor.primaryCaret().getBufferPosition()
+        if (placeBefore.line != placeAfter.line || placeBefore.column != placeAfter.column) {
+          caretHistory.record(CaretHistory.Place(editor.getPath(), placeBefore.line, placeBefore.column))
+          caretHistory.record(CaretHistory.Place(editor.getPath(), placeAfter.line, placeAfter.column))
+        }
       }
       // A key the engine asked to have handled after this one. Ahead of anything still untyped,
       // because Vim replays it immediately.
@@ -923,6 +939,15 @@ class VimHost(
         val at = Position(place.line, place.character)
         open.nativeEditor.selections = arrayOf(Selection(at, at))
         open.syncCaretsFromEditor()
+        // Assigning the selection does not scroll. A far jump is a hundred lines from the window
+        // `#` left behind, and a near one can sit on a row the sticky header covers. Either way
+        // the caret is not readable until the view moves. The editor the key was typed in is the
+        // one `editorScroll` will move. Another open file is shown by `showTextDocument` below,
+        // and a scroll here would move the file still on screen.
+        val focused = window.activeTextEditor ?: keyedEditor
+        if (focused === open.nativeEditor) {
+          open.scrollHistoryPlaceIntoView()
+        }
         keyedEditor = open.nativeEditor
         if (window.activeTextEditor !== open.nativeEditor) {
           window.showTextDocument(open.nativeEditor.document)

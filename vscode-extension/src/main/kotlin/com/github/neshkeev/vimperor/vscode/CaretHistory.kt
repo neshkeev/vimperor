@@ -14,7 +14,9 @@ package com.github.neshkeev.vimperor.vscode
  * `<C-o>` is mapped to `<Action>(Back)`, and that action is VS Code's Go Back. Go Back keeps a
  * place only when it is at least ten lines from the one before it, and a place this host wrote
  * itself — a paste, a reveal — is not a place at all. Two clicks four lines apart are one stop,
- * so the second `<C-o>` does nothing. This list is every place the caret was actually moved to.
+ * so the second `<C-o>` does nothing. This list is every place the caret was actually moved to:
+ * a click, a tab switch, and a jump such as `#`. `j` is not one. The jump list already decided
+ * that, and recording every motion would make Back undo `j` instead of returning from a search.
  */
 internal class CaretHistory {
   data class Place(val identity: String, val line: Int, val character: Int)

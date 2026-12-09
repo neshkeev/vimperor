@@ -2,6 +2,19 @@
 
 The Marketplace renders this file on the extension's page, under Changelog.
 
+## [Unreleased]
+
+### Fixed
+
+- **`<C-o>` left a nearby caret under the top of the window.** A jump of a few lines landed inside
+  the window, on a row the sticky header covers, and the view stayed where it was. `<C-o>` and
+  `<C-i>` scroll that row clear of the header.
+
+- **`<C-o>` after `#` left the window on the match.** `<C-o>` mapped to `<Action>(Back)` remembered
+  clicks and tab switches, and a search is neither, so the press stepped past the place the search
+  left. The caret moved and the window did not, so it looked as if nothing had happened. A jump is
+  a place now, and going back scrolls that place into view.
+
 ## [0.0.19] - 2026-12-07
 
 ### Added

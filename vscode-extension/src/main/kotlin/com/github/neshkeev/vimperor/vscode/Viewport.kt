@@ -676,6 +676,37 @@ internal object VsCodeScrollGroup : VimScrollGroup {
 }
 
 /**
+ * `<C-o>` and `<C-i>`: the caret on screen, and below the rows the sticky header covers.
+ *
+ * [VsCodeScrollGroup.scrollCaretIntoView] is the right rule for a caret that has left the window,
+ * and the wrong one for a caret that has not. It returns as soon as the line is anywhere in
+ * `visibleRanges`. Those ranges count the rows the sticky header draws over, so a jump of a few
+ * lines lands on a row the header covers and the window does not move. Three presses each centred
+ * a far line; the fourth was four lines up, already inside the window, and `zz` was what made it
+ * readable.
+ *
+ * The header is [VsCodeEditor.revealMargin] rows, capped at half the window, which is also where a
+ * centred jump already puts the line. A jump that was just centred is not scrolled again. A line
+ * closer to the top than that is put that many rows down, which is the first row the header does
+ * not cover.
+ */
+internal fun VsCodeEditor.scrollHistoryPlaceIntoView() {
+  injector.scroll.scrollCaretIntoView(this)
+  val line = offsetToBufferPosition(primaryCaret().offset).line
+  val top = screenTopLine
+  val height = screenHeight
+  // At the top of the file the header has nothing to pin, and a one-row window has no row below it.
+  if (top == 0 || height <= 1) return
+  val margin = min(revealMargin(), (height - 1) / 2)
+  if (margin <= 0) return
+  val bottom = top + height - 1
+  // Still outside. A clipped window asked for a reveal instead of a scroll, and the view has not
+  // moved yet. There is no top to measure the header against.
+  if (line < top || line > bottom) return
+  if (line < top + margin) scrollViewTo(line - margin)
+}
+
+/**
  * `H`, `M` and `L` - the caret to the top, middle or bottom of what is on screen.
  *
  * A count on `H` or `L` counts lines in from that edge, and `'scrolloff'` sets a floor under it:

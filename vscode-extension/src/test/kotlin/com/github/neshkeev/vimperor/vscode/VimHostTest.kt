@@ -204,6 +204,77 @@ class VimHostTest {
     assertEquals(4 to 2, session.fake.selection.active.line to session.fake.selection.active.character)
   }
 
+  /**
+   * `#` then `<C-o>`. The search is a jump, and the window has to follow the caret back.
+   *
+   * The click before the search is an older place. Without the jump being stored, `<C-o>` returns
+   * there and the window stays on the match, which is the caret the user cannot see.
+   */
+  @Test
+  fun `test a mapped Ctrl-o after hash returns to where the search started`() {
+    val lines = MutableList(50) { "" }
+    lines[5] = "word"
+    lines[40] = "word"
+    val session = Session(lines.joinToString("\n"))
+    session.fake.viewportHeight = 10
+    session.fake.topLine = 35
+    activeEditor = session.fake
+    session.type(":nmap <C-o> <Action>(Back)")
+    session.key("<CR>")
+    click(session.host, session.fake, 0, 0)
+    click(session.host, session.fake, 40, 2)
+
+    session.key("#")
+
+    assertEquals(5, session.fake.selection.active.line, "hash finds the earlier word")
+    val onTheMatch = session.fake.visibleRanges.single()
+    assertTrue(5 in onTheMatch.start.line..onTheMatch.end.line)
+
+    session.key("<C-O>")
+
+    assertEquals(40, session.fake.selection.active.line)
+    assertEquals(2, session.fake.selection.active.character)
+    val back = session.fake.visibleRanges.single()
+    assertTrue(
+      40 in back.start.line..back.end.line,
+      "the window stayed on the match, ${back.start.line}..${back.end.line}",
+    )
+  }
+
+  /**
+   * A jump of a few lines lands inside the window, on a row the sticky header covers.
+   *
+   * Centring the previous place leaves the next one four lines higher and still on screen, so
+   * nothing scrolls, and the caret is not readable until `zz`. `<C-i>` walks the same places
+   * forward and owes the caret the same.
+   */
+  @Test
+  fun `test a mapped Ctrl-o scrolls a caret out from under the top of the window`() {
+    val session = Session(List(80) { "x" }.joinToString("\n"))
+    session.fake.viewportHeight = 12
+    activeEditor = session.fake
+    session.type(":nmap <C-o> <Action>(Back)")
+    session.key("<CR>")
+    session.type(":nmap <C-i> <Action>(Forward)")
+    session.key("<CR>")
+    click(session.host, session.fake, 36, 0)
+    click(session.host, session.fake, 40, 0)
+    click(session.host, session.fake, 70, 0)
+
+    session.key("<C-O>")
+    assertEquals(40, session.fake.selection.active.line)
+
+    session.key("<C-O>")
+    assertEquals(36, session.fake.selection.active.line)
+    val top = session.fake.visibleRanges.single().start.line
+    assertTrue(36 - top >= 5, "the caret was ${36 - top} rows from the top, under the header")
+
+    session.key("<C-I>")
+    assertEquals(40, session.fake.selection.active.line)
+    val forwardTop = session.fake.visibleRanges.single().start.line
+    assertTrue(40 - forwardTop >= 5, "forward left the caret ${40 - forwardTop} rows from the top")
+  }
+
   /** A click in another file is a place `<C-o>` can return to, at that column. */
   @Test
   fun `test a mapped Ctrl-o lands in another open file where the caret was`() {
