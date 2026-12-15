@@ -261,6 +261,35 @@ class VsCodeCommandLineTest {
     assertNull(session.display.shown)
   }
 
+  /**
+   * Answering yes again must not find a new `^`. The matches were taken before the first
+   * character was deleted, so the second and third `y` have nothing left to replace.
+   */
+  @Test
+  fun `test confirming a start of line substitute removes one character`() {
+    val session = Session("abcd")
+    session.type(":s/^.//gc")
+    session.key("<CR>")
+    session.type("y")
+    session.type("y")
+    session.type("y")
+
+    assertEquals("bcd", session.content)
+    assertNull(session.display.shown)
+  }
+
+  /** `a` replaces the matches already found, including one later on the line, and then stops. */
+  @Test
+  fun `test a on a start of line substitute keeps a later match`() {
+    val session = Session("abcd")
+    session.type(":s/^.\\|c//gc")
+    session.key("<CR>")
+    session.type("a")
+
+    assertEquals("bd", session.content)
+    assertNull(session.display.shown)
+  }
+
   /** `q` stops, leaving what has already been replaced replaced. */
   @Test
   fun `test q stops the substitution`() {

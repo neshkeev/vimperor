@@ -6,6 +6,10 @@ The Marketplace renders this file on the extension's page, under Changelog.
 
 ### Fixed
 
+- **`:s/^.//g` deleted the line.** `g` searched again after each replacement, so `^` matched the
+  character that had just moved to column 0. The matches on a line are taken before any of them is
+  replaced.
+
 - **`/~` threw and later searches stopped.** `~` in a pattern is the last substitute string, and
   the pattern visitor never handled it. It matches that string now. With no previous substitute,
   or after one that replaced with nothing, it reports E33.
