@@ -45,7 +45,10 @@ import com.maddyhome.idea.vim.state.mode.SelectionType
  * @see :help /pattern
  *
  */
-class VimRegex(pattern: String) {
+class VimRegex(
+  pattern: String,
+  lastSubstituteString: String? = null,
+) {
   /**
    * TODO: in my opinion only the find() and findAll() methods are necessary.
    *
@@ -86,9 +89,10 @@ class VimRegex(pattern: String) {
         // last child's result through, starting from null. A parse tree that reached here always
         // yields an NFA; a null would be a visitor that lost track of a rule, and this says so at
         // the point it happened rather than somewhere in the matcher.
-        nfa = PatternVisitor.visit(parseResult.tree)
+        val visitor = PatternVisitor(lastSubstituteString)
+        nfa = visitor.visit(parseResult.tree)
           ?: throw VimRegexException("the pattern parsed but produced no automaton")
-        hasUpperCase = PatternVisitor.hasUpperCase
+        hasUpperCase = visitor.hasUpperCase
         nonExactNFA = NFA.fromMatcher(DotMatcher(false)).closure(false).concatenate(nfa)
         caseSensitivitySettings = parseResult.caseSensitivitySettings
       }

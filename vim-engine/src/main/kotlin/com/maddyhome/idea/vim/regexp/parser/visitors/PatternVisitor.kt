@@ -13,6 +13,7 @@ import com.maddyhome.idea.vim.api.VimEditor
 import com.maddyhome.idea.vim.options.helpers.KeywordOptionHelper
 import com.maddyhome.idea.vim.parser.generated.RegexParser
 import com.maddyhome.idea.vim.parser.generated.RegexParserBaseVisitor
+import com.maddyhome.idea.vim.regexp.VimRegexException
 import com.maddyhome.idea.vim.regexp.engine.nfa.NFA
 import com.maddyhome.idea.vim.regexp.engine.nfa.matcher.AfterColumnCursorMatcher
 import com.maddyhome.idea.vim.regexp.engine.nfa.matcher.AfterColumnMatcher
@@ -48,9 +49,13 @@ import com.maddyhome.idea.vim.regexp.engine.nfa.matcher.VisualAreaMatcher
 /**
  * A tree visitor for converting a parsed Vim pattern into an internal
  * NFA, that is then used to then find matches in an editor.
- * This is a singleton.
+ *
+ * One visitor per pattern. `~` (`:help /~`) is the last substitute string, and that string
+ * belongs to the pattern being compiled.
  */
-internal object PatternVisitor : RegexParserBaseVisitor<NFA?>() {
+internal class PatternVisitor(
+  private val lastSubstituteString: String? = null,
+) : RegexParserBaseVisitor<NFA?>() {
 
   /**
    * Null, exactly as the Java runtime's `defaultResult()` returned.
@@ -732,6 +737,19 @@ internal object PatternVisitor : RegexParserBaseVisitor<NFA?>() {
 
   override fun visitVisual(ctx: RegexParser.VisualContext): NFA {
     return NFA.fromMatcher(VisualAreaMatcher())
+  }
+
+  /**
+   * `~` matches the last substitute string, literally (`:help /~`).
+   *
+   * An empty replacement is the same as none: both are E33. These characters are matchers, not
+   * pattern literals, so an uppercase replacement does not turn on `'smartcase'`.
+   */
+  override fun visitLastSubstitute(ctx: RegexParser.LastSubstituteContext): NFA {
+    if (lastSubstituteString.isNullOrEmpty()) {
+      throw VimRegexException("E33: No previous substitute regular expression")
+    }
+    return lastSubstituteString.map { NFA.fromMatcher(CharacterMatcher(it)) }.concatenate()
   }
 
   override fun visitMark(ctx: RegexParser.MarkContext): NFA {

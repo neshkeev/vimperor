@@ -92,7 +92,8 @@ internal sealed class MatchFunctionBase<T : VimDataType> :
     val options = enumSetOf<VimRegexOptions>()
     if (injector.globalOptions().ignorecase) options.add(VimRegexOptions.IGNORE_CASE)
     return try {
-      VimRegex(pattern).findAll(text = text, startIndex = from, options = options).getOrNull(count)
+      VimRegex(pattern, injector.searchGroup.lastSubstituteString)
+        .findAll(text = text, startIndex = from, options = options).getOrNull(count)
     } catch (e: Throwable) {
       null
     }
@@ -237,7 +238,7 @@ internal class SubstituteFunctionHandler : BuiltinFunctionHandler<VimString>(ari
     }
 
     val regex = try {
-      VimRegex(pattern)
+      VimRegex(pattern, injector.searchGroup.lastSubstituteString)
     } catch (e: Throwable) {
       return VimString(text)
     }

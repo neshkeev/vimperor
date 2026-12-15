@@ -154,7 +154,8 @@ object Matches {
       // A match made from positions is already ranges; only a pattern has to be found again. That
       // is the whole performance argument for `matchaddpos()` and it lives on this line.
       val ranges = match.positions ?: try {
-        VimRegex(match.pattern ?: "").findAll(editor, 0, editor.text().length, options)
+        VimRegex(match.pattern ?: "", injector.searchGroup.lastSubstituteString)
+          .findAll(editor, 0, editor.text().length, options)
           .map { TextRange(it.range.startOffset, it.range.endOffset) }
       } catch (e: Throwable) {
         // A pattern that no longer compiles paints nothing rather than throwing on every keystroke,

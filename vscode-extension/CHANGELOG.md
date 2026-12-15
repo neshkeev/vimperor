@@ -2,6 +2,14 @@
 
 The Marketplace renders this file on the extension's page, under Changelog.
 
+## [Unreleased]
+
+### Fixed
+
+- **`/~` threw and later searches stopped.** `~` in a pattern is the last substitute string, and
+  the pattern visitor never handled it. It matches that string now. With no previous substitute,
+  or after one that replaced with nothing, it reports E33.
+
 ## [0.0.20] - 2026-12-09
 
 ### Fixed

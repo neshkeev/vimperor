@@ -35,6 +35,14 @@ interface VimSearchGroup {
    */
   var lastSubstitutePattern: String?
 
+  /**
+   * Last used replacement string in a substitution.
+   *
+   * `~` in a pattern matches this literally (`:help /~`). Null when there has not been one, and
+   * after a substitute whose replacement was empty.
+   */
+  val lastSubstituteString: String?
+
   fun searchBackward(editor: VimEditor, offset: Int, count: Int): TextRange?
 
   /**

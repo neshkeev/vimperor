@@ -157,7 +157,8 @@ data class UniqCommand(val range: Range, val modifier: CommandModifier, val argu
     val options = enumSetOf<VimRegexOptions>()
     if (injector.globalOptions().ignorecase) options.add(VimRegexOptions.IGNORE_CASE)
     return try {
-      VimRegex(pattern).findAll(text = line, options = options).firstOrNull()
+      VimRegex(pattern, injector.searchGroup.lastSubstituteString)
+        .findAll(text = line, options = options).firstOrNull()
         ?.let { it.range.startOffset to it.range.endOffset }
     } catch (e: Throwable) {
       null

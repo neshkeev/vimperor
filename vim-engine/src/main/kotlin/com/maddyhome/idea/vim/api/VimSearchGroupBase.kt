@@ -76,11 +76,6 @@ abstract class VimSearchGroupBase : VimSearchGroup {
      */
     var lastPatternType: PatternType? = null
 
-    /**
-     * Last used substitute string.
-     */
-    private var lastSubstituteString: String? = null
-
     var lastReplaceString: String? = null
 
     private val CLASS_NAMES: List<String> = listOf(
@@ -182,6 +177,7 @@ abstract class VimSearchGroupBase : VimSearchGroup {
 
   override var lastSearchPattern: String? = null
   override var lastSubstitutePattern: String? = null
+  override var lastSubstituteString: String? = null
 
   // TODO: this can be made not open and private when SearchGroup.java is removed
   /**
@@ -243,7 +239,7 @@ abstract class VimSearchGroupBase : VimSearchGroup {
     }
     setLastUsedPattern(pattern, patSave, isNewPattern)
 
-    return VimRegex(pattern)
+    return VimRegex(pattern, lastSubstituteString)
   }
 
   // TODO I think that this method (and the method above) should be part of the global command
@@ -659,7 +655,6 @@ abstract class VimSearchGroupBase : VimSearchGroup {
     // Parse Ex command and arguments to extract the pattern, substitute string, and line range
     val substituteCommandParse = parseSubstituteCommand(editor, range, excmd, exarg, preview) ?: return false
     val pattern = substituteCommandParse.pattern
-    val substituteString = substituteCommandParse.substituteString
     val line1 = substituteCommandParse.range.startLine
     val line2 = substituteCommandParse.range.endLine
 
@@ -667,18 +662,26 @@ abstract class VimSearchGroupBase : VimSearchGroup {
     if (injector.globalOptions().smartcase) options.add(VimRegexOptions.SMART_CASE)
     if (injector.globalOptions().ignorecase) options.add(VimRegexOptions.IGNORE_CASE)
 
+    // Compiled against the replacement this command has not stored yet, so `:s/~/next/` matches
+    // the previous replacement and then stores `next`.
     val regex: VimRegex = try {
-      VimRegex(pattern)
+      VimRegex(pattern, lastSubstituteString)
     } catch (e: VimRegexException) {
       if (!preview) injector.messages.showErrorMessage(editor, e.message)
       return false
     }
 
-    val hasExpression = substituteString.length >= 2 && substituteString[0] == '\\' && substituteString[1] == '='
+    val rawSubstituteString = substituteCommandParse.substituteString
+    val hasExpression = rawSubstituteString.startsWith("\\=")
 
     val oldLastSubstituteString: String = lastSubstituteString ?: ""
-    if (!preview && substituteString != "~") {
-      lastSubstituteString = substituteString
+    // `~` in the replacement is the previous replacement. Store the result, so a later `/~`
+    // matches what was inserted. An empty result clears it (`/~` is then E33). A `\=` expression
+    // is not a replacement string and leaves the previous one alone. A preview must not store.
+    val substituteString =
+      if (hasExpression) rawSubstituteString else expandTilde(rawSubstituteString, oldLastSubstituteString)
+    if (!preview && !hasExpression) {
+      lastSubstituteString = substituteString.ifEmpty { null }
     }
 
     if (!preview) {
@@ -749,6 +752,31 @@ abstract class VimSearchGroupBase : VimSearchGroup {
 
     // TODO: Support reporting number of changes (:help 'report')
     return true
+  }
+
+  /**
+   * Replaces each unescaped `~` in a replacement with the previous replacement.
+   *
+   * A backslash keeps the next character, so `\~` stays a tilde. The result is what gets stored
+   * and what the replacement is built from, which is one expansion rather than a second pass
+   * over a `~` that was already expanded.
+   */
+  private fun expandTilde(substituteString: String, lastSubstituteString: String): String {
+    val result = StringBuilder()
+    var index = 0
+    while (index < substituteString.length) {
+      val char = substituteString[index]
+      when {
+        char == '~' -> result.append(lastSubstituteString)
+        char == '\\' && index + 1 < substituteString.length -> {
+          result.append(char).append(substituteString[index + 1])
+          index++
+        }
+        else -> result.append(char)
+      }
+      index++
+    }
+    return result.toString()
   }
 
   /**
@@ -1629,6 +1657,8 @@ abstract class VimSearchGroupBase : VimSearchGroup {
   open fun resetState() {
     lastPatternType = PatternType.SEARCH
     lastSubstitutePattern = null
+    lastSubstituteString = null
+    lastReplaceString = null
     lastSearchPattern = null
     lastPatternTrailing = ""
     lastIgnoreSmartCase = false

@@ -62,7 +62,7 @@ sealed class VimGrepCommandBase(
     if (parsed.files.isEmpty()) throw exExceptionMessage("E471")
 
     val regex = try {
-      VimRegex(parsed.pattern)
+      VimRegex(parsed.pattern, injector.searchGroup.lastSubstituteString)
     } catch (e: VimRegexException) {
       injector.messages.showErrorMessage(editor, e.message)
       return ExecutionResult.Error
