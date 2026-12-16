@@ -6,6 +6,11 @@ The Marketplace renders this file on the extension's page, under Changelog.
 
 ### Fixed
 
+- **`let mapleader = "\<BS>"` did not match Backspace.** A key with no character of its own was stored as
+  one: Backspace became Ctrl-H, Left became `%`, and Ctrl-Left stayed the text `\<C-Left>`. Enter set the
+  same way did not match the Enter key, and a macro saved with `:let @a` lost the motion. The key is kept
+  in the string, and `@a` returns it.
+
 - **`%` on `{` in `$"{ S(" ") }"` did nothing.** Quotes paired from the start of the line split the
   interpolation into `"{ S("` and `") }"`, so the brace looked quoted and the search never left
   that string. The quotes on the caret's line are paired again from the caret.

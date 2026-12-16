@@ -121,6 +121,8 @@ abstract class VimStringParserBase : VimStringParser {
     for (c in string) {
       when (state) {
         KeyParserState.INIT -> when (c) {
+          // The <Name> that follows the marker is key notation. The marker itself is not a key.
+          SPECIAL_KEY_MARKER -> {}
           '\\' -> state = KeyParserState.ESCAPE
           '<' -> {
             state = KeyParserState.SPECIAL
@@ -193,15 +195,16 @@ abstract class VimStringParserBase : VimStringParser {
     return if (mapLeader is VimString) {
       val v: String = mapLeader.value
       // Minimum length is 4 for the shortest special key format: \<X> (e.g., "\<a>")
-      if (v.startsWith("\\<") && v.length >= 4 && v[v.length - 1] == '>') {
-        val specialKey = parseSpecialKey(v.substring(2, v.length - 1), 0)
-        if (specialKey != null) {
-          listOf(specialKey)
-        } else {
-          stringToKeys(mapLeader.value)
-        }
+      // A single-quoted '\<CR>' is still that text. A double-quoted one has already been evaluated.
+      val specialKey = if (v.startsWith("\\<") && v.length >= 4 && v[v.length - 1] == '>') {
+        parseSpecialKey(v.substring(2, v.length - 1), 0)
       } else {
-        stringToKeys(mapLeader.value)
+        null
+      }
+      if (specialKey != null) {
+        listOf(specialKey)
+      } else {
+        stringToKeys(v).map { leaderKeys[it] ?: it }
       }
     } else {
       stringToKeys("\\")
@@ -210,21 +213,35 @@ abstract class VimStringParserBase : VimStringParser {
 
   override fun stringToKeys(string: @NonNls String): List<VimKeyStroke> {
     val res: MutableList<VimKeyStroke> = ArrayList()
-    for (element in string) {
-      if (isControlCharacter(element) && element.code != 10) {
-        if (element.code == 0) {
-          // J is a special case, it's keycode is 0 because keycode 10 is reserved by \n
-          res.add(VimKeyStroke.getKeyStroke('J'.code, VimKeyCodes.CTRL_DOWN_MASK))
-        } else if (element == '\t') {
-          res.add(VimKeyStroke.getKeyStroke('\t'))
-        } else {
-          res.add(VimKeyStroke.getKeyStroke(element.code + 'A'.code - 1, VimKeyCodes.CTRL_DOWN_MASK))
-        }
+    var i = 0
+    while (i < string.length) {
+      val specialKey = readSpecialKey(string, i)
+      if (specialKey != null) {
+        res.add(specialKey.first)
+        i = specialKey.second
       } else {
-        res.add(VimKeyStroke.getKeyStroke(element))
+        res.add(charToKey(string[i]))
+        i++
       }
     }
     return res
+  }
+
+  /** A [SPECIAL_KEY_MARKER] followed by `<Name>` is the key `parseSpecialKey` returns, or null. */
+  private fun readSpecialKey(string: String, start: Int): Pair<VimKeyStroke, Int>? {
+    if (string[start] != SPECIAL_KEY_MARKER || string.getOrNull(start + 1) != '<') return null
+    val end = string.indexOf('>', start + 2)
+    if (end == -1) return null
+    val key = parseSpecialKey(string.substring(start + 2, end), 0) ?: return null
+    return key to end + 1
+  }
+
+  private fun charToKey(c: Char): VimKeyStroke = when {
+    // J is a special case, it's keycode is 0 because keycode 10 is reserved by \n
+    c.code == 0 -> VimKeyStroke.getKeyStroke('J'.code, VimKeyCodes.CTRL_DOWN_MASK)
+    c == '\t' || c == '\n' -> VimKeyStroke.getKeyStroke(c)
+    isControlCharacter(c) -> VimKeyStroke.getKeyStroke(c.code + 'A'.code - 1, VimKeyCodes.CTRL_DOWN_MASK)
+    else -> VimKeyStroke.getKeyStroke(c)
   }
 
   private fun isControlCharacter(c: Char): Boolean {
@@ -458,25 +475,12 @@ abstract class VimStringParserBase : VimStringParser {
           if (c == '>') {
             val specialKey = parseSpecialKey(specialKeyBuilder.toString(), 0)
             if (specialKey != null) {
-              var keyCode = virtualKeyCodeToCodepoint(specialKey.keyCode)
-              var useKeyCode = true
-              if (specialKey.keyCode == 0) {
-                keyCode = specialKey.keyChar.code
-              } else if (specialKey.modifiers and VimKeyCodes.CTRL_DOWN_MASK == VimKeyCodes.CTRL_DOWN_MASK) {
-                if (isControlCharacterKeyCode(specialKey.keyCode)) {
-                  keyCode = if (specialKey.keyCode == 'J'.code) {
-                    // 'J' is a special case, keycode 10 is \n char
-                    0
-                  } else {
-                    specialKey.keyCode - 'A'.code + 1
-                  }
-                } else {
-                  useKeyCode = false
-                  result.append("\\<${specialKeyBuilder}>")
-                }
-              }
-              if (useKeyCode) {
-                result.append(keyCode.toChar())
+              val char = specialKeyToChar(specialKey)
+              if (char != null) {
+                result.append(char)
+              } else {
+                // `<Left>` is 37, which is `%`, and `<BS>` is 8, which is `<C-H>`. The name is kept instead.
+                result.append(SPECIAL_KEY_MARKER).append('<').append(specialKeyBuilder).append('>')
               }
             } else {
               result.append("<").append(specialKeyBuilder).append(">")
@@ -520,12 +524,27 @@ abstract class VimStringParserBase : VimStringParser {
 
   // See https://vimdoc.sourceforge.net/htmldoc/intro.html#key-notation
   /**
-   * `VK_ENTER` is a *key code*, and where a codepoint is wanted it is the carriage return.
+   * The character a key is in a string, or null when it has none.
    *
-   * They are both 10 by number here, so passing the key code through produced a line feed where Vim produces `\r` -
-   * which matters because `:execute "normal ..."` separates its keys on the one and not the other.
+   * `<CR>`, `<Esc>`, `<Tab>` and Ctrl+letter are characters. `<CR>` is `\r` and not the key code: that code is 10,
+   * the same number as a line feed, and `:execute "normal ..."` separates its keys on the line feed. Everything else
+   * is stored as [SPECIAL_KEY_MARKER] plus its `<Name>`, because the key code is some other character.
    */
-  private fun virtualKeyCodeToCodepoint(keyCode: Int) = if (keyCode == VimKeyCodes.VK_ENTER) '\r'.code else keyCode
+  private fun specialKeyToChar(key: VimKeyStroke): Char? {
+    if (key.keyCode == VimKeyCodes.VK_UNDEFINED) return key.keyChar
+    if (key.modifiers and VimKeyCodes.CTRL_DOWN_MASK != 0) {
+      if (!isControlCharacterKeyCode(key.keyCode)) return null
+      // 'J' is a special case, keycode 10 is \n char
+      return if (key.keyCode == 'J'.code) 0.toChar() else (key.keyCode - 'A'.code + 1).toChar()
+    }
+    if (key.modifiers != 0) return null
+    return when (key.keyCode) {
+      VimKeyCodes.VK_ENTER -> '\r'
+      VimKeyCodes.VK_ESCAPE -> 27.toChar()
+      VimKeyCodes.VK_TAB -> '\t'
+      else -> null
+    }
+  }
 
   private fun parseSpecialKey(s: String, modifiers: Int): VimKeyStroke? {
     val lower = s.lowercase()
@@ -696,6 +715,20 @@ abstract class VimStringParserBase : VimStringParser {
 
     private const val VK_PLUG = VimKeyCodes.CHAR_UNDEFINED.code - 1
     private const val VK_ACTION = VimKeyCodes.CHAR_UNDEFINED.code - 2
+
+    /**
+     * `<CR>` and `<Esc>` in a string are the characters `<C-M>` and `<C-[>`.
+     * The keyboard sends Enter and Escape, and a mapleader has to match those.
+     */
+    private val leaderKeys = mapOf(
+      VimKeyStroke.getKeyStroke('M'.code, VimKeyCodes.CTRL_DOWN_MASK) to
+        VimKeyStroke.getKeyStroke(VimKeyCodes.VK_ENTER, 0),
+      VimKeyStroke.getKeyStroke('['.code, VimKeyCodes.CTRL_DOWN_MASK) to
+        VimKeyStroke.getKeyStroke(VimKeyCodes.VK_ESCAPE, 0),
+    )
+
+    /** Unicode noncharacter, never part of real text. A special key in a string is this plus its `<Name>`. */
+    private const val SPECIAL_KEY_MARKER = '\uFDD0'
 
     private const val NON_SHIFT_MODIFIERS =
       VimKeyCodes.CTRL_DOWN_MASK or VimKeyCodes.ALT_DOWN_MASK or VimKeyCodes.META_DOWN_MASK

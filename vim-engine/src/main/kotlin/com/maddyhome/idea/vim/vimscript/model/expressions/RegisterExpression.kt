@@ -26,7 +26,8 @@ data class RegisterExpression(val char: Char) : LValueExpression() {
     // workaround until we support v:null
     val register = injector.registerGroup.getRegister(editor, context, char)
     if (register != null) {
-      return VimString(injector.parser.toPrintableString(register.keys))
+      // The stored text keeps a `\<Left>`. The printable form of the keys turns it into `%`, and `<BS>` into `<C-H>`.
+      return VimString(register.text)
     }
     return VimString.EMPTY
   }
