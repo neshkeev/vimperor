@@ -6,6 +6,11 @@ The Marketplace renders this file on the extension's page, under Changelog.
 
 ### Fixed
 
+- **`*` on `foo*` jumped to `foo`.** With `*` or `.` in `'iskeyword'`, the word was copied into the
+  pattern unchanged, so `*` meant "any number of" and `.` meant "any character". `*` on the period
+  at the end of a sentence jumped to the first one-letter word. Those characters are escaped, and
+  the word is searched for as it is written.
+
 - **`:s/^.//g` deleted the line.** `g` searched again after each replacement, so `^` matched the
   character that had just moved to column 0. The matches on a line are taken before any of them is
   replaced.

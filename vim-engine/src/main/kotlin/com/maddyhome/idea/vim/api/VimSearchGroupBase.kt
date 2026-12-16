@@ -438,11 +438,20 @@ abstract class VimSearchGroupBase : VimSearchGroup {
   ): Int {
     val range = injector.searchHelper.findWordAtOrFollowingCursor(editor, caret, isBigWord = false) ?: return -1
 
-    val start = range.startOffset
-    val end = range.endOffset
-    val pattern: String = if (whole) "\\<${editor.getText(start, end)}\\>" else editor.getText(start, end)
+    // The word is text. Once `'iskeyword'` contains `*` or `.`, those characters are part of the
+    // word and special in the pattern: `\<foo*\>` is "fo" and any number of "o".
+    val word = escapeMagicChars(editor.getText(range.startOffset, range.endOffset))
+    val pattern = if (whole) "\\<$word\\>" else word
 
     return searchWord(pattern, dir, editor, range, count)
+  }
+
+  /** `.` `*` `~` `[` `^` `$` and `\` are special in a default-magic pattern. `]` is not, outside a collection. */
+  private fun escapeMagicChars(text: String): String = buildString {
+    for (ch in text) {
+      if (ch in MAGIC_CHARS) append('\\')
+      append(ch)
+    }
   }
 
   override fun searchWord(
@@ -1806,3 +1815,5 @@ private data class SubstituteCommandArguments(
   val substituteString: String,
   val range: LineRange,
 )
+
+private const val MAGIC_CHARS = ".*~[^\$\\"
