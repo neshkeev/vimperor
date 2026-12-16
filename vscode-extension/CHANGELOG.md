@@ -6,6 +6,10 @@ The Marketplace renders this file on the extension's page, under Changelog.
 
 ### Fixed
 
+- **`%` on `{` in `$"{ S(" ") }"` did nothing.** Quotes paired from the start of the line split the
+  interpolation into `"{ S("` and `") }"`, so the brace looked quoted and the search never left
+  that string. The quotes on the caret's line are paired again from the caret.
+
 - **`O` below a blank line opened in column 0.** `O` presses Enter at the end of the line above, so
   the new line took that line's indent. Below a blank line it got none, and a previous line with a
   different indent won. The new line takes the indent of the line `O` was used on.

@@ -103,6 +103,59 @@ class BracketStringSkipTest {
     assertEquals(doc.indexOf(", x)") + 3, session.percentFrom(doc.indexOf('(')))
   }
 
+  /** Starting on the quoted bracket itself still has nothing to jump to. The retry must not step outside. */
+  @Test
+  fun `test percent on a bracket inside a string stays there`() {
+    val doc = "f(\"(\", x)\n"
+    val session = Session(doc)
+    val quoted = doc.indexOf('"') + 1
+
+    assertEquals(quoted, session.percentFrom(quoted))
+  }
+
+  // ---- quotes paired from the start of the line ------------------------------------------------
+
+  /**
+   * `$"{ S(" ") }"` is one interpolation. Pairing `"` from the start of the line splits it into
+   * `"{ S("` and `") }"`, so `{` looks quoted and the search never sees `}`.
+   */
+  @Test
+  fun `test percent matches a brace between the strings of an interpolation`() {
+    val doc = """var s = $"{ S(" ") } ";"""
+    val session = Session(doc)
+
+    assertEquals(doc.lastIndexOf('}'), session.percentFrom(doc.indexOf('{')))
+  }
+
+  @Test
+  fun `test percent matches that brace backwards`() {
+    val doc = """var s = $"{ S(" ") } ";"""
+    val session = Session(doc)
+
+    assertEquals(doc.indexOf('{'), session.percentFrom(doc.lastIndexOf('}')))
+  }
+
+  @Test
+  fun `test percent matches the call between those strings`() {
+    val doc = """var s = $"{ S(" ") } ";"""
+    val session = Session(doc)
+
+    assertEquals(doc.indexOf(')'), session.percentFrom(doc.indexOf('(')))
+  }
+
+  /**
+   * `'"'` is a character, so its quote is not a string delimiter. The `(` of `"("` stays inside
+   * that string, and the `)` after it is not its pair.
+   */
+  @Test
+  fun `test percent stays inside a string when a char literal holds a quote`() {
+    val doc = """'"' "(" x)"""
+    val session = Session(doc)
+    val paren = doc.indexOf('(')
+
+    assertEquals(paren, session.percentFrom(paren))
+  }
+
   /**
    * And `i"` is left alone, because it is right.
    *
