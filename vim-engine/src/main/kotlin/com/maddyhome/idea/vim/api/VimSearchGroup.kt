@@ -243,4 +243,14 @@ interface VimSearchGroup {
   fun isSomeTextHighlighted(): Boolean
 
   fun getCurrentIncsearchResultRange(editor: VimEditor): TextRange?
+
+  /**
+   * Run [action], then put the search pattern, its direction and the highlight bit back.
+   *
+   * An autocommand's `:s` writes those as it runs. The pattern it wrote is not the one `n`
+   * repeats, and the highlights it turned on are not what `:nohlsearch` left. A change to the
+   * `'hlsearch'` option is kept: that is the option the autocommand set, and the highlight bit
+   * moves with it.
+   */
+  fun withSavedSearchState(action: () -> Unit)
 }

@@ -145,6 +145,9 @@ abstract class VimSearchGroupBase : VimSearchGroup {
    */
   protected abstract fun setShouldShowSearchHighlights()
 
+  /** Whether the last pattern is painted. `:nohlsearch` clears it and a search sets it. */
+  protected abstract var showSearchHighlight: Boolean
+
   abstract override fun clearSearchHighlight()
 
   /**
@@ -1614,6 +1617,58 @@ abstract class VimSearchGroupBase : VimSearchGroup {
     return lastDirection
   }
 
+  override fun withSavedSearchState(action: () -> Unit) {
+    val saved = currentSearchState()
+    try {
+      action()
+    } finally {
+      val current = currentSearchState()
+      val target = saved.keepingHlsearchChangeOf(current)
+      if (current != target) {
+        restoreSearchState(target)
+      }
+    }
+  }
+
+  /** The option is what the autocommand set. The highlight bit follows that option, and the pattern does not. */
+  private fun SearchState.keepingHlsearchChangeOf(current: SearchState) =
+    if (hlsearch == current.hlsearch) this
+    else copy(hlsearch = current.hlsearch, showSearchHighlight = current.showSearchHighlight)
+
+  private fun currentSearchState() = SearchState(
+    lastSearchPattern,
+    lastSubstitutePattern,
+    lastPatternType,
+    lastPatternTrailing,
+    lastDirection,
+    lastIgnoreSmartCase,
+    showSearchHighlight,
+    injector.globalOptions().hlsearch,
+  )
+
+  private fun restoreSearchState(saved: SearchState) {
+    lastSearchPattern = saved.searchPattern
+    lastSubstitutePattern = saved.substitutePattern
+    lastPatternType = saved.patternType
+    lastPatternTrailing = saved.patternTrailing
+    lastDirection = saved.direction
+    lastIgnoreSmartCase = saved.ignoreSmartCase
+    showSearchHighlight = saved.showSearchHighlight
+    getLastUsedPattern()?.let { injector.registerGroup.storeTextSpecial(RegisterConstants.LAST_SEARCH_REGISTER, it) }
+    updateSearchHighlights(true)
+  }
+
+  private data class SearchState(
+    val searchPattern: String?,
+    val substitutePattern: String?,
+    val patternType: PatternType?,
+    val patternTrailing: String?,
+    val direction: Direction,
+    val ignoreSmartCase: Boolean,
+    val showSearchHighlight: Boolean,
+    val hlsearch: Boolean,
+  )
+
   /**
    * Searches for the last saved pattern, applying the last saved pattern trailing. Will loop over trailing search
    * commands.
@@ -1788,6 +1843,7 @@ abstract class VimSearchGroupBase : VimSearchGroup {
     lastPatternTrailing = ""
     lastIgnoreSmartCase = false
     lastDirection = Direction.FORWARDS
+    showSearchHighlight = false
   }
 
 

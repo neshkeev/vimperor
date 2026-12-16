@@ -828,7 +828,7 @@ open class VsCodeInjector(
       override fun updateSearchHighlights(force: Boolean) {
         val editor = editorGroup.getFocusedEditor() as? VsCodeEditor ?: return
         val pattern = getLastUsedPattern()
-        if (pattern == null || !shouldShowHighlights) {
+        if (pattern == null || !showSearchHighlight) {
           highlighter.clear(editor)
           return
         }
@@ -840,13 +840,13 @@ open class VsCodeInjector(
       override fun isSomeTextHighlighted(): Boolean = highlighter.isShowingAnything()
 
       override fun clearSearchHighlight() {
-        shouldShowHighlights = false
+        showSearchHighlight = false
         val editor = editorGroup.getFocusedEditor() as? VsCodeEditor ?: return
         highlighter.clear(editor)
       }
 
       override fun setShouldShowSearchHighlights() {
-        shouldShowHighlights = true
+        showSearchHighlight = true
       }
 
       override fun resetIncsearchHighlights() {
@@ -883,7 +883,7 @@ open class VsCodeInjector(
       /** Vim's "3 of 12" on the right of the command line, which needs the output panel. */
       override fun updateSearchCount(matchOffset: Int) {}
 
-      private var shouldShowHighlights: Boolean = false
+      override var showSearchHighlight: Boolean = false
 
       /** `'ignorecase'`, softened by `'smartcase'` when the pattern has an uppercase letter. */
       private fun shouldIgnoreCase(pattern: String): Boolean {

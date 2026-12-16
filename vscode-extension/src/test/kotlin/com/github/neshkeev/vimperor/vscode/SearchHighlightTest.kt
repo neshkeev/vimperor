@@ -66,6 +66,12 @@ class SearchHighlightTest {
 
     fun type(text: String) = text.forEach { host.type(fake, it.toString()) }
     fun key(notation: String) = host.key(fake, notation)
+    fun command(text: String) {
+      type(":$text")
+      key("<CR>")
+    }
+
+    val content: String get() = fake.document.content
   }
 
   @Test
@@ -129,5 +135,34 @@ class SearchHighlightTest {
     session.key("<CR>")
 
     assertEquals(listOf("One"), session.highlighter.matchedIn(session.text))
+  }
+
+  @Test
+  fun `test a substitute in an autocommand leaves the highlighted pattern`() {
+    val session = Session("aaa aaa\nbbb bbb\n")
+    session.type("/")
+    session.type("aaa")
+    session.key("<CR>")
+    session.command("autocmd BufWritePre * %s/bbb/xxx/e")
+    session.command("doautocmd BufWritePre")
+
+    assertEquals("aaa aaa\nxxx bbb\n", session.content)
+    assertEquals(listOf("aaa", "aaa"), session.highlighter.matchedIn(session.content))
+  }
+
+  @Test
+  fun `test a substitute in an autocommand leaves nohlsearch cleared`() {
+    val session = Session("aaa aaa\nbbb bbb\n")
+    session.type("/")
+    session.type("aaa")
+    session.key("<CR>")
+    session.command("nohlsearch")
+    assertFalse(session.highlighter.isShowingAnything())
+
+    session.command("autocmd BufWritePre * %s/bbb/xxx/e")
+    session.command("doautocmd BufWritePre")
+
+    assertEquals("aaa aaa\nxxx bbb\n", session.content)
+    assertFalse(session.highlighter.isShowingAnything())
   }
 }

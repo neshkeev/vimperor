@@ -6,6 +6,11 @@ The Marketplace renders this file on the extension's page, under Changelog.
 
 ### Fixed
 
+- **`n` after an autocommand jumped to the autocommand's pattern.** A `:s` in an autocommand
+  replaced the last search, so `n` searched for that pattern and `:nohlsearch` came back on. The
+  pattern and the highlights are put back when the autocommand finishes. Changing `'hlsearch'`
+  inside the autocommand is kept.
+
 - **`*` on `foo*` jumped to `foo`.** With `*` or `.` in `'iskeyword'`, the word was copied into the
   pattern unchanged, so `*` meant "any number of" and `.` meant "any character". `*` on the period
   at the end of a sentence jumped to the first one-letter word. Those characters are escaped, and

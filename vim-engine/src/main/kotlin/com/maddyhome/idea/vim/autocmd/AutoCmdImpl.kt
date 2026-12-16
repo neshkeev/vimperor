@@ -66,13 +66,28 @@ class AutoCmdImpl : AutoCmdService {
     val resolvedEditor = editor ?: injector.editorGroup.getSelectedEditor() ?: return
     val path = filePath ?: resolvedEditor.getPath()
     val handlers = eventHandlers[event.canonical] ?: return
-    val context = injector.executionContextManager.getEditorExecutionContext(resolvedEditor)
+    // A handler's `:s` becomes the pattern `n` repeats, and it turns the highlights back on after
+    // `:nohlsearch`. The handler still runs. The pattern and the highlight bit are put back when
+    // it returns, and a change to `'hlsearch'` is kept.
+    injector.searchGroup.withSavedSearchState {
+      executeMatchingHandlers(handlers, event, path, resolvedEditor)
+    }
+  }
+
+  private fun executeMatchingHandlers(
+    handlers: List<AuCommand>,
+    event: AutoCmdEvent,
+    path: String?,
+    editor: VimEditor,
+  ) {
+    val context = injector.executionContextManager.getEditorExecutionContext(editor)
+    // A copy: a handler is allowed to register another autocommand while this list is being walked.
     handlers.toList().forEach { auCommand ->
       if (auCommand.pattern.matches(path)) {
-        if (event.runsInNormalMode && resolvedEditor.mode.isInsertOrReplace) {
-          injector.changeGroup.processEscape(resolvedEditor, context)
+        if (event.runsInNormalMode && editor.mode.isInsertOrReplace) {
+          injector.changeGroup.processEscape(editor, context)
         }
-        injector.vimscriptExecutor.execute(auCommand.command, resolvedEditor, context, skipHistory = true)
+        injector.vimscriptExecutor.execute(auCommand.command, editor, context, skipHistory = true)
       }
     }
   }

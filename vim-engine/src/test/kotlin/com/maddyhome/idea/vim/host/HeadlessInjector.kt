@@ -286,13 +286,22 @@ class HeadlessInjector : HeadlessInjectorBase() {
       // highlighting, the `'incsearch'` preview, the "3 of 12" count, and the confirmation
       // highlight `:s///c` paints. A host with no window draws none of it, and `:s` works without
       // any of it, which is why the substitution itself is common code.
-      override fun isSomeTextHighlighted(): Boolean = false
+      //
+      // The highlight bit is still state. An autocommand puts it back with the pattern, and a
+      // test asks whether `:nohlsearch` survived. A search sets it and `:nohlsearch` clears it.
+      // Nothing is painted.
+      override var showSearchHighlight: Boolean = false
+      override fun isSomeTextHighlighted(): Boolean = showSearchHighlight
       override fun getCurrentIncsearchResultRange(editor: VimEditor): TextRange? = null
       override fun updateSearchHighlights(force: Boolean) {}
       override fun updateSearchCount(matchOffset: Int) {}
       override fun resetIncsearchHighlights() {}
-      override fun setShouldShowSearchHighlights() {}
-      override fun clearSearchHighlight() {}
+      override fun setShouldShowSearchHighlights() {
+        showSearchHighlight = true
+      }
+      override fun clearSearchHighlight() {
+        showSearchHighlight = false
+      }
 
       override fun addSubstitutionConfirmationHighlight(
         editor: VimEditor,
