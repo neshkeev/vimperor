@@ -6,6 +6,10 @@ The Marketplace renders this file on the extension's page, under Changelog.
 
 ### Fixed
 
+- **`O` below a blank line opened in column 0.** `O` presses Enter at the end of the line above, so
+  the new line took that line's indent. Below a blank line it got none, and a previous line with a
+  different indent won. The new line takes the indent of the line `O` was used on.
+
 - **`n` after an autocommand jumped to the autocommand's pattern.** A `:s` in an autocommand
   replaced the last search, so `n` searched for that pattern and `:nohlsearch` came back on. The
   pattern and the highlights are put back when the autocommand finishes. Changing `'hlsearch'`

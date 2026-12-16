@@ -443,9 +443,10 @@ class VsCodeEditor(val nativeEditor: TextEditor) : VimEditorBase(), MutableVimEd
    * Enter, carrying the indent of the line it was pressed on to the new line.
    *
    * This is what `o`, `O` and `cc` reach through `runEnterAction`, and the indent is the whole
-   * reason they go through the host at all: the engine's own comment on `O` says it goes to the end
-   * of the previous line and presses Enter because "we get better indent positioning ... especially
-   * with plain text files". IntelliJ's `EditorEnter` indents; so does VS Code's own Enter; this host
+   * reason they go through the host at all. `o` and `cc` want the line Enter was pressed on.
+   * `O` presses Enter at the end of the line above, so the indent copied here belongs to that line;
+   * `reindentLineOpenedAbove` then puts the indent of the line the command was used on back.
+   * IntelliJ's `EditorEnter` indents; so does VS Code's own Enter; this host
    * wrote a bare newline, so `o` on an indented line started the new one in column zero.
    *
    * Per caret, because with more than one they are on different lines and the indent is the line's.

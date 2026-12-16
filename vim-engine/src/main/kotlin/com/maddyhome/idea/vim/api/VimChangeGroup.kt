@@ -310,6 +310,13 @@ interface VimChangeGroup {
   fun runEnterAboveAction(editor: VimEditor, context: ExecutionContext)
 
   /**
+   * Give the line [caret] just opened with `O` the indent of the line the command was used on.
+   *
+   * Enter ran at the end of the line above, so the indent it copied belongs to that line.
+   */
+  fun reindentLineOpenedAbove(editor: VimEditor, caret: VimCaret)
+
+  /**
    * This repeats the previous insert count times
    *
    * @param editor  The editor to insert into

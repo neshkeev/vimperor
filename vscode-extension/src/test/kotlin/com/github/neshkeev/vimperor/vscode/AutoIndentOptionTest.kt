@@ -249,6 +249,21 @@ class AutoIndentOptionTest {
     assertEquals("fun main() {\nx\n    println(\"hi\")\n}", run(function, ":set noautoindent<CR>jOx<Esc>"))
   }
 
+  /**
+   * The line above is blank, so the indent `O` would copy from it is nothing. With `'autoindent'`
+   * off the current line's indent is not taken either.
+   */
+  @Test
+  fun `test O below a blank line with autoindent off stays in column 0`() {
+    assertEquals("a\n\nx\n    b", run("a\n\n    b", ":set noautoindent<CR>jjOx<Esc>"))
+  }
+
+  /** The same blank line above, and `'autoindent'` on, so `.` repeats the current line's indent. */
+  @Test
+  fun `test dot after O below a blank line keeps the current line's indent`() {
+    assertEquals("a\n\n    z\n    b\n\n    z\n    c", run("a\n\n    b\n\n    c", "jjOz<Esc>3j."))
+  }
+
   @Test
   fun `test enter does not copy the indent when autoindent is off`() {
     assertEquals("fun main() {\n    println(\"hi\")\nx\n}", run(function, ":set noautoindent<CR>jA<CR>x<Esc>"))

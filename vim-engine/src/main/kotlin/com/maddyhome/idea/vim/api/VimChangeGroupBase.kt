@@ -1481,6 +1481,33 @@ abstract class VimChangeGroupBase : VimChangeGroup {
   }
 
   /**
+   * `O` opens the line by pressing Enter at the end of the line above, so the indent that landed on the new line
+   * belongs to that line. Below a blank line the new one gets nothing. A previous line with a different indent wins.
+   *
+   * The line the command was used on is the one now below the caret. With `'autoindent'` its leading white space is
+   * what the new line keeps. There is no language formatter to ask, so that white space is the whole answer.
+   */
+  override fun reindentLineOpenedAbove(editor: VimEditor, caret: VimCaret) {
+    // A repeat has already typed the recorded text into the line. Replacing the line would wipe it.
+    if (injector.vimState.isDotRepeatInProgress) return
+    val line = caret.getBufferPosition().line
+    val openedFrom = line + 1
+    if (openedFrom >= editor.lineCount()) return
+    val indent = if (injector.options(editor).autoindent) editor.getLeadingWhitespace(openedFrom) else ""
+    val lineStart = editor.getLineStartOffset(line)
+    val lineEnd = editor.getLineEndOffset(line)
+    // Enter already copied this indent. Replacing it would record a one-character indent into the repeat strokes.
+    if (editor.getText(lineStart, lineEnd).toString() == indent) {
+      caret.moveToOffset(lineStart + indent.length)
+      return
+    }
+    injector.application.runWriteAction {
+      (editor as MutableVimEditor).replaceString(lineStart, lineEnd, indent)
+    }
+    caret.moveToOffset(lineStart + indent.length)
+  }
+
+  /**
    * Inserts a new line above the caret position
    *
    * @param editor The editor to insert into

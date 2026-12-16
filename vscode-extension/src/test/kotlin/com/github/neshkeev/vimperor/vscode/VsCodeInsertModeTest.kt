@@ -343,29 +343,59 @@ class VsCodeInsertModeTest {
   }
 
   /**
-   * `o` and `O` start the new line at the indent of the one they opened from.
+   * `o` starts the new line at the indent of the line it is on. `O` presses Enter at the end of the
+   * line above, which copies that line, and is then given the indent of the line the command was
+   * used on.
    *
-   * The engine leaves this to the host on purpose - its comment on `O` says it goes to the end of
-   * the previous line and presses Enter because "we get better indent positioning ... especially
-   * with plain text files" - and this host's Enter wrote a bare newline, so an `o` on an indented
-   * line started the next one in column zero. IntelliJ's `EditorEnter` indents and so does VS
-   * Code's own Enter; only this host's shortcut did not.
+   * This host's Enter wrote a bare newline, so an `o` on an indented line started the next one in
+   * column zero. IntelliJ's `EditorEnter` indents and so does VS Code's own Enter; only this host's
+   * shortcut did not. Six of IdeaVim's fixtures say so, and they were invisible until the harness
+   * learned to read a method that binds its text before calling `doTest`.
    *
-   * Six of IdeaVim's fixtures say so, and they were invisible until the harness learned to read a
-   * method that binds its text before calling `doTest`.
+   * `O` then took the line above even after Enter copied an indent. Below a blank line the new one
+   * opened in column 0, and a previous line with a different indent won.
    */
   // Each types a character before leaving, because an indent with nothing after it is exactly what
-  // Vim takes back on `<Esc>` - see `AutoIndentTest`. These asserted `o<Esc>` left it in place, which
-  // was the behaviour that was wrong.
+  // Vim takes back on `<Esc>` - see `AutoIndentOptionTest`. These asserted `o<Esc>` left it in place,
+  // which was the behaviour that was wrong.
 
   @Test
   fun `test o keeps the indent of the line it opened from`() {
     assertEquals("    one\n    x\n    two", type("    one\n    two", "ox<Esc>", caretOffset = 4))
   }
 
+  /** `o` does not look at the line below, which has a different indent. */
   @Test
-  fun `test O keeps the indent of the line above`() {
+  fun `test o does not take the indent of the line below`() {
+    assertEquals("    one\n    x\n two", type("    one\n two", "ox<Esc>", caretOffset = 4))
+  }
+
+  /** Both lines share the indent, so this agrees either way the indent is chosen. */
+  @Test
+  fun `test O keeps a shared indent`() {
     assertEquals("    one\n    x\n    two", type("    one\n    two", "Ox<Esc>", caretOffset = 12))
+  }
+
+  /** The line above is blank, so Enter there would open the new line in column 0. */
+  @Test
+  fun `test O below a blank line takes the indent of the current line`() {
+    assertEquals("one\n\n    x\n    two", type("one\n\n    two", "Ox<Esc>", caretOffset = 9))
+  }
+
+  @Test
+  fun `test O takes the current line when the line above is less indented`() {
+    assertEquals("one\n    x\n    two", type("one\n    two", "Ox<Esc>", caretOffset = 8))
+  }
+
+  @Test
+  fun `test O takes the current line when the line above is more indented`() {
+    assertEquals("        one\n    x\n    two", type("        one\n    two", "Ox<Esc>", caretOffset = 16))
+  }
+
+  /** The line above starts with a tab. The new line keeps the spaces of the line `O` was used on. */
+  @Test
+  fun `test O keeps a space indent when the line above starts with a tab`() {
+    assertEquals("\tone\n    x\n    two", type("\tone\n    two", "Ox<Esc>", caretOffset = 9))
   }
 
   /** On the first line there is no line above, so `O` matches the line it is pushing down. */

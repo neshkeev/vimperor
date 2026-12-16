@@ -61,11 +61,12 @@ class InsertNewLineAboveAction : ChangeEditorActionHandler.SingleExecution() {
 private fun insertNewLineAbove(editor: VimEditor, context: ExecutionContext) {
   if (editor.isOneLineMode()) return
 
-  // See also EditorStartNewLineBefore. That will move the caret to line start, call EditorEnter to create a new line,
-  //   and then move up and call EditorLineEnd. We get better indent positioning by going to the line end of the
-  //   previous line and hitting enter, especially with plain text files.
-  // However, we'll use EditorStartNewLineBefore in PyCharm notebooks where the last character of the previous line
-  //   may be locked with a guard
+  // The line is opened by pressing Enter at the end of the line above. A language that indents as you type works
+  // that out from the line Enter was pressed on. Plain text copies that line's leading white space, which is the
+  // wrong line: below a blank line the new one gets nothing, and a previous line with a different indent wins.
+  // `reindentLineOpenedAbove` puts the indent of the line the command was used on back afterwards.
+  // PyCharm notebooks lock the last character of the previous line with a guard, and those go through the
+  // start-new-line-before action instead.
 
   // Note that we're deliberately bypassing MotionGroup.moveCaret to avoid side effects, most notably unnecessary
   // scrolling
@@ -98,6 +99,8 @@ private fun insertNewLineAbove(editor: VimEditor, context: ExecutionContext) {
       if (firstLiners.contains(caret)) {
         val offset = injector.motion.moveCaretToLineEnd(editor, 0, true)
         caret.moveToOffset(offset)
+      } else {
+        injector.changeGroup.reindentLineOpenedAbove(editor, caret)
       }
     }
   } else {
