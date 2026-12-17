@@ -1454,7 +1454,7 @@
   {
     "keys": "@",
     "class": "com.maddyhome.idea.vim.action.macro.PlaybackRegisterAction",
-    "modes": "N",
+    "modes": "NX",
     "description": "Execute the contents of register {register} [count] times. @@ repeats the last executed register and @: repeats the last command-line."
   },
   {

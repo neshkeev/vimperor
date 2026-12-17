@@ -6,6 +6,10 @@ The Marketplace renders this file on the extension's page, under Changelog.
 
 ### Fixed
 
+- **`@` in Visual mode beeped.** The macro key was Normal mode only. A characterwise or blockwise
+  selection runs the macro once, and a linewise selection runs it on each line. `@:` runs the last
+  command on the selection.
+
 - **`let mapleader = "\<BS>"` did not match Backspace.** A key with no character of its own was stored as
   one: Backspace became Ctrl-H, Left became `%`, and Ctrl-Left stayed the text `\<C-Left>`. Enter set the
   same way did not match the Enter key, and a macro saved with `:let @a` lost the motion. The key is kept
