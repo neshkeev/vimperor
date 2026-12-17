@@ -26,6 +26,7 @@ import com.maddyhome.idea.vim.handler.Motion
 import com.maddyhome.idea.vim.handler.MotionActionHandler
 import com.maddyhome.idea.vim.handler.toMotionOrError
 import com.maddyhome.idea.vim.vimscript.model.CommandLineVimLContext
+import com.maddyhome.idea.vim.vimscript.model.ExecutionResult
 import com.maddyhome.idea.vim.helper.enumSetOf
 
 @CommandOrMotion(
@@ -155,25 +156,29 @@ class ProcessExCommandEntryAction : MotionActionHandler.SingleExecution() {
 
       logger.debug("processing command")
 
-      // A line typed in the wrong keyboard layout, where correcting it cannot destroy anything.
-      // `CommandLineLayout` carries the four conditions and why each one is needed; it returns null
-      // for everything else, including every line that already means something.
-      val typed = argument.string
-      val corrected = CommandLineLayout.correct(typed)
-      if (corrected != null) {
-        injector.messages.showStatusBarMessage(editor, injector.messages.message("keyboardlayout.corrected", corrected))
-      }
-      val text = corrected ?: typed
-      val keyState = KeyHandler.getInstance().keyHandlerState
-      val shouldSkipHistory = keyState.mappingState.isExecutingMap() || injector.macro.isExecutingMacro
-      injector.vimscriptExecutor.execute(text, editor, context, shouldSkipHistory, true, CommandLineVimLContext)
+      executeCommandLine(editor, context, argument.string)
     } catch (e: ExException) {
       injector.messages.showErrorMessage(editor, e.message)
     } catch (bad: Exception) {
       logger.error("Error during command execution", bad)
       injector.messages.indicateError()
     }
-    // TODO support motions for commands
+    // A plain `:` is not a motion. An operator's `:cmd` is resolved before the operator runs,
+    // in [ExCommandMotion], and this handler is not that motion.
     return Motion.NoMotion
   }
+}
+
+internal fun executeCommandLine(editor: VimEditor, context: ExecutionContext, text: String): ExecutionResult {
+  // A line typed in the wrong keyboard layout, where correcting it cannot destroy anything.
+  // `CommandLineLayout` carries the four conditions and why each one is needed; it returns null
+  // for everything else, including every line that already means something.
+  val corrected = CommandLineLayout.correct(text)
+  if (corrected != null) {
+    injector.messages.showStatusBarMessage(editor, injector.messages.message("keyboardlayout.corrected", corrected))
+  }
+  val command = corrected ?: text
+  val keyState = KeyHandler.getInstance().keyHandlerState
+  val shouldSkipHistory = keyState.mappingState.isExecutingMap() || injector.macro.isExecutingMacro
+  return injector.vimscriptExecutor.execute(command, editor, context, shouldSkipHistory, true, CommandLineVimLContext)
 }

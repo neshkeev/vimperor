@@ -10,6 +10,7 @@ package com.maddyhome.idea.vim
 import com.github.neshkeev.vimperor.match.Matches
 import com.github.neshkeev.vimperor.sign.Signs
 import com.maddyhome.idea.vim.action.change.VimRedoBuffer
+import com.maddyhome.idea.vim.action.ex.ExCommandMotion
 import com.maddyhome.idea.vim.api.ExecutionContext
 import com.maddyhome.idea.vim.api.VimEditor
 import com.maddyhome.idea.vim.api.getLineEndOffset
@@ -470,11 +471,17 @@ class KeyHandler {
     fun run() {
       val editorState = injector.vimState
 
+      // An Ex command motion (`d:normal! l<CR>`) runs before the operator. The commands it types finish
+      // on their own, and the area it leaves is what the operator applies to.
+      val resolvedCmd = ExCommandMotion.resolve(editor, context, cmd)
       val register = cmd.register
       if (register != null) {
         injector.registerGroup.selectRegister(register)
       }
-      injector.actionExecutor.executeVimAction(editor, cmd.action, context, operatorArguments)
+      if (resolvedCmd != null) {
+        editorState.executingCommand = resolvedCmd
+        injector.actionExecutor.executeVimAction(editor, resolvedCmd.action, context, operatorArguments)
+      }
 
       if (isSingleCommandFromInsert && editorState.mode is Mode.INSERT) {
         restoreCursorAfterInsertNormal(editor, editorState)

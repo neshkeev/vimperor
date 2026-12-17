@@ -6,6 +6,14 @@ The Marketplace renders this file on the extension's page, under Changelog.
 
 ### Fixed
 
+- **`din(` did nothing.** An operator followed by an Ex command, such as
+  `onoremap in( :<C-U>normal! f(vi(<CR>`, ran the command and then had no motion. The command runs
+  first. A Visual area it leaves is what the operator acts on, and otherwise the text the caret
+  moved over.
+
+- **`.` after `cin(` replayed the inner command.** The keys that command typed replaced the operator,
+  so the repeat inserted `v` and the typed text. The repeat is the operator and its motion.
+
 - **`@` in Visual mode beeped.** The macro key was Normal mode only. A characterwise or blockwise
   selection runs the macro once, and a linewise selection runs it on each line. `@:` runs the last
   command on the selection.

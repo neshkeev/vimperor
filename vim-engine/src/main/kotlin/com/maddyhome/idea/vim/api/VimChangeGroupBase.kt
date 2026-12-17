@@ -88,8 +88,13 @@ abstract class VimChangeGroupBase : VimChangeGroup {
   @JvmField
   protected var vimDocument: VimDocument? = null
 
-  @JvmField
-  protected var lastInsert: Command? = null
+  /**
+   * How many times to repeat the text of this insert, captured when Insert mode starts.
+   *
+   * The command itself is not kept. An operator whose motion is an Ex command holds the ranges that
+   * motion selected, and those ranges hold the carets and the editor.
+   */
+  private var lastInsertRepeatCount0 = 0
 
   @JvmField
   protected var processingEscape = false
@@ -575,7 +580,7 @@ abstract class VimChangeGroupBase : VimChangeGroup {
       clearAutoIndent()
       editor.mode = Mode.NORMAL()
     } else {
-      lastInsert = cmd
+      lastInsertRepeatCount0 = cmd?.let(::insertRepeatCount0) ?: 0
       strokes.clear()
       repeatCharsCount = 0
       val myVimDocument = vimDocument
@@ -676,17 +681,7 @@ abstract class VimChangeGroupBase : VimChangeGroup {
       if (editor.mode is Mode.REPLACE) {
         editor.insertMode = true
       }
-      val repeatCount0 = lastInsert?.let {
-        // How many times do we want to *repeat* the insert? For a simple insert or change action, this is count-1. But if
-        // the command is an operator+motion, then the count applies to the motion, not the insert/change. I.e., `2cw`
-        // changes two words, rather than inserting the change twice. This is the only place where we need to know who the
-        // count applies to
-        if (CommandFlags.FLAG_NO_REPEAT_INSERT in it.flags || it.action.argumentType == Argument.Type.MOTION) {
-          0
-        } else {
-          it.count - 1
-        }
-      } ?: 0
+      val repeatCount0 = lastInsertRepeatCount0
       if (vimDocument != null && vimDocumentListener != null) {
         vimDocument!!.removeChangeListener(vimDocumentListener!!)
         vimDocumentListener = null
@@ -708,6 +703,17 @@ abstract class VimChangeGroupBase : VimChangeGroup {
       clearAutoIndent()
     }
   }
+
+  /**
+   * Count-1, or 0 when the count belongs to the operator's motion (`2cw` changes two words, it does not
+   * insert twice) or the command does not repeat its insert.
+   */
+  private fun insertRepeatCount0(cmd: Command): Int =
+    if (CommandFlags.FLAG_NO_REPEAT_INSERT in cmd.flags || cmd.action.argumentType == Argument.Type.MOTION) {
+      0
+    } else {
+      cmd.count - 1
+    }
 
   private fun clearAutoIndent() {
     didAutoIndent = false
