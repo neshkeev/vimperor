@@ -448,13 +448,7 @@ mark:                   (SINGLE_QUOTE (DIGIT | LESS | GREATER | L_PAREN | R_PARE
 ;
 inline_comment:         QUOTE ~(NEW_LINE)*?;
 anyCaseNameWithDigitsAndUnderscores:
-                        lowercaseAlphabeticChar
-                    |   uppercaseAlphabeticChar
-                    |   keyword
-                    |   operator
-                    |   IDENTIFIER_LOWERCASE
-                    |   IDENTIFIER_ANY_CASE
-                    |   anyCaseNameWithDigitsAndUnderscores (anyCaseNameWithDigitsAndUnderscores | DIGIT | INT | UNDERSCORE)+
+                        anyCaseWord (anyCaseWord | DIGIT | INT | UNDERSCORE)*
 ;
 
 anyCaseNameWithDigitsAndUnderscoresExceptKeywords:
@@ -462,7 +456,16 @@ anyCaseNameWithDigitsAndUnderscoresExceptKeywords:
                     |   uppercaseAlphabeticChar
                     |   IDENTIFIER_LOWERCASE
                     |   IDENTIFIER_ANY_CASE
-                    |   anyCaseNameWithDigitsAndUnderscores (anyCaseNameWithDigitsAndUnderscores | DIGIT | INT | UNDERSCORE)+
+                    |   anyCaseWord (anyCaseWord | DIGIT | INT | UNDERSCORE)+
+;
+
+anyCaseWord:
+                        lowercaseAlphabeticChar
+                    |   uppercaseAlphabeticChar
+                    |   keyword
+                    |   operator
+                    |   IDENTIFIER_LOWERCASE
+                    |   IDENTIFIER_ANY_CASE
 ;
 
 uppercaseAlphabeticChar:

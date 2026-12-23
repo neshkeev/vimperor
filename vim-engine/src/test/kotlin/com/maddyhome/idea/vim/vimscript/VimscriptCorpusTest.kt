@@ -42,6 +42,61 @@ class VimscriptCorpusTest {
   private companion object {
     private const val WITHOUT_BARS = "(commandArgumentWithoutBars"
     private const val WITH_BARS = "(commandArgumentWithBars"
+    private const val RENAMED_COUNT = 901
+
+    // The name rules, before and after VIM-4387 made them unambiguous. The old
+    // `anyCaseNameWithDigitsAndUnderscores` nested itself inside its own repetition, so a name
+    // like `a_b_c_d` grew a tree of `anyCaseNameWithDigitsAndUnderscores` nodes; the new rule is
+    // a single loop over `anyCaseWord`s. The tokens are untouched - only the nesting moved, so
+    // splicing these three wrappers out of both trees makes them comparable again.
+    private val NAME_RULES = setOf(
+      "anyCaseNameWithDigitsAndUnderscores",
+      "anyCaseNameWithDigitsAndUnderscoresExceptKeywords",
+      "anyCaseWord",
+    )
+
+    /**
+     * Drops the `NAME_RULES` nodes from a `toStringTree` rendering, splicing their children into
+     * the parent, so a name's tree compares on its tokens rather than on how the rule nested them.
+     * Everything else is copied verbatim, including leaf text that itself contains spaces.
+     */
+    private fun unwrapNameRules(tree: String): String {
+      val out = StringBuilder()
+      // One entry per open parenthesis: whether that node is a name rule being spliced.
+      val spliced = ArrayDeque<Boolean>()
+      var i = 0
+      while (i < tree.length) {
+        when (tree[i]) {
+          '(' -> {
+            var end = i + 1
+            while (end < tree.length && tree[end] != ' ' && tree[end] != ')') end++
+            val label = tree.substring(i + 1, end)
+            if (label in NAME_RULES) {
+              spliced.addLast(true)
+              // Skip the label and the single space that follows it, if there is one.
+              i = if (end < tree.length && tree[end] == ' ') end + 1 else end
+            } else {
+              spliced.addLast(false)
+              out.append('(')
+              i++
+            }
+          }
+          ')' -> {
+            if (spliced.removeLast()) {
+              // A spliced node closes without a parenthesis: its children were emitted in place.
+            } else {
+              out.append(')')
+            }
+            i++
+          }
+          else -> {
+            out.append(tree[i])
+            i++
+          }
+        }
+      }
+      return out.toString()
+    }
   }
 
   @Test
@@ -50,6 +105,7 @@ class VimscriptCorpusTest {
 
     val divergences = mutableListOf<String>()
     val relabelled = mutableListOf<String>()
+    val renamed = mutableListOf<String>()
     for ((input, expected) in VIMSCRIPT_CORPUS) {
       val actual = try {
         parseTree(input)
@@ -66,6 +122,13 @@ class VimscriptCorpusTest {
         relabelled.add(input)
         continue
       }
+      // The second deliberate difference: VIM-4387 rewrote the name rules so they no longer nest,
+      // which changes the shape of every name in the corpus without changing a token. Unwrapping
+      // the name rules from both trees recovers the comparison the golden file was recorded for.
+      if (unwrapNameRules(actual) == unwrapNameRules(expected.replace(WITHOUT_BARS, WITH_BARS))) {
+        renamed.add(input)
+        continue
+      }
       divergences.add("input: $input\n  java:   $expected\n  kotlin: $actual")
     }
     assertEquals(emptyList(), divergences.take(20), "${divergences.size} commands parse differently")
@@ -76,6 +139,12 @@ class VimscriptCorpusTest {
       relabelled.size,
       "the bar change relabels 26 corpus commands; these are the ones it covers:\n" +
         relabelled.joinToString("\n"),
+    )
+    assertEquals(
+      RENAMED_COUNT,
+      renamed.size,
+      "the name-rule rewrite restructures $RENAMED_COUNT corpus commands; these are the ones it covers:\n" +
+        renamed.joinToString("\n"),
     )
   }
 }
