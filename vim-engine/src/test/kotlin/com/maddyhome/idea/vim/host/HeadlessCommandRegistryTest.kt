@@ -43,15 +43,20 @@ class HeadlessCommandRegistryTest {
       assertEquals(emptyList(), modeless.map { it.actionId }, "a command with no modes is unreachable")
 
       // Action ids come from the *simple* class name, so two commands in different packages can
-      // collapse onto one id - and one pair does. `RegisterActions.findAction` returns the first
-      // match, so the command-line `<C-R>` handler cannot be reached by id at all; the insert-mode
-      // one shadows it.
+      // collapse onto one id - and two pairs do: `InsertRegisterAction` and
+      // `InsertRegisterLiterallyAction`, each with an insert-mode and a command-line handler.
+      // `RegisterActions.findAction` returns the first match, so the command-line handlers cannot
+      // be reached by id at all; the insert-mode ones shadow them.
       //
       // Pre-existing on both targets, not introduced by the port, and not fixed here: action ids
       // appear in users' `<Action>` mappings, so renaming one is a visible change that should be
       // made deliberately. Pinned so that fixing it fails this test rather than passing silently.
       val duplicates = commands.groupBy { it.actionId }.filterValues { it.size > 1 }.keys
-      assertEquals(setOf("VimInsertRegisterAction"), duplicates, "the known id collision changed")
+      assertEquals(
+        setOf("VimInsertRegisterAction", "VimInsertRegisterLiterallyAction"),
+        duplicates,
+        "the known id collision changed",
+      )
     }
   }
 

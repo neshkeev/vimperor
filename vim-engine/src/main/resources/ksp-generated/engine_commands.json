@@ -565,6 +565,12 @@
   },
   {
     "keys": "<C-R><C-O>",
+    "class": "com.maddyhome.idea.vim.action.change.insert.InsertRegisterLiterallyAction",
+    "modes": "I",
+    "description": "In Insert mode, insert the contents of {register} literally."
+  },
+  {
+    "keys": "<C-R><C-O>",
     "class": "com.maddyhome.idea.vim.action.ex.InsertRegisterLiterallyAction",
     "modes": "C",
     "description": "In Command-line mode, insert the contents of {register} literally, without interpreting special characters."
@@ -592,6 +598,18 @@
     "class": "com.maddyhome.idea.vim.action.ex.InsertWordUnderCaretAction",
     "modes": "C",
     "description": "In Command-line mode, insert the word under the cursor in the editor, skipping any part of it already typed."
+  },
+  {
+    "keys": "<C-R><C-P>",
+    "class": "com.maddyhome.idea.vim.action.change.insert.InsertRegisterLiterallyAction",
+    "modes": "I",
+    "description": "In Insert mode, insert the contents of {register} literally."
+  },
+  {
+    "keys": "<C-R><C-R>",
+    "class": "com.maddyhome.idea.vim.action.change.insert.InsertRegisterLiterallyAction",
+    "modes": "I",
+    "description": "In Insert mode, insert the contents of {register} literally."
   },
   {
     "keys": "<C-R><C-R>",
