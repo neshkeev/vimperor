@@ -8,8 +8,11 @@
 
 package com.maddyhome.idea.vim.regexp.api
 
+import com.maddyhome.idea.vim.api.injector
+import com.maddyhome.idea.vim.api.isInjectorInitialized
 import com.maddyhome.idea.vim.helper.enumSetOf
 import com.maddyhome.idea.vim.helper.noneOfEnum
+import com.maddyhome.idea.vim.host.HeadlessInjector
 import com.maddyhome.idea.vim.regexp.VimRegex
 import com.maddyhome.idea.vim.regexp.VimRegexOptions
 import com.maddyhome.idea.vim.regexp.VimRegexTestUtils.END
@@ -17,13 +20,26 @@ import com.maddyhome.idea.vim.regexp.VimRegexTestUtils.START
 import com.maddyhome.idea.vim.regexp.VimRegexTestUtils.getMatchRanges
 import com.maddyhome.idea.vim.regexp.VimRegexTestUtils.mockEditorFromText
 import com.maddyhome.idea.vim.regexp.match.VimMatchResult
+import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.api.assertThrows
 import java.util.*
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.assertEquals
 import kotlin.test.fail
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class VimRegexTest {
+  @BeforeAll
+  fun installInjector() {
+    // TestVimEditor registers itself with the editor group, which the regex tests never needed
+    // until that registration moved into the constructor. A suite that ran another host first
+    // already has an injector; one that starts here does not.
+    if (!isInjectorInitialized()) injector = HeadlessInjector()
+  }
+
   @Nested
   inner class ContainsMatchInTest {
     @Test
@@ -135,6 +151,18 @@ class VimRegexTest {
       )
     }
 
+    @Test
+    fun `test find next stops a catastrophic backtracking match attempt when cancelled`() {
+      val text = "a".repeat(14)
+      val editor = mockEditorFromText(text)
+      val regex = VimRegex("\\v(a+)+b")
+      var checks = 0
+      // The first check is made before the match attempt starts, so only a check inside it can cancel
+      assertThrows<CancellationException> {
+        regex.findNext(editor, 0, enumSetOf()) { ++checks > 1 }
+      }
+    }
+
     private fun doTest(
       text: CharSequence,
       pattern: String,
@@ -225,6 +253,18 @@ class VimRegexTest {
       when (matchResult) {
         is VimMatchResult.Failure -> fail("Expected to find match")
         is VimMatchResult.Success -> assertEquals(getMatchRanges(text).firstOrNull(), matchResult.range)
+      }
+    }
+
+    @Test
+    fun `test find previous stops a catastrophic backtracking match attempt when cancelled`() {
+      val text = "a".repeat(14)
+      val editor = mockEditorFromText(text)
+      val regex = VimRegex("\\v(a+)+b")
+      var checks = 0
+      // The first check is made before the match attempt starts, so only a check inside it can cancel
+      assertThrows<CancellationException> {
+        regex.findPrevious(editor, text.length, enumSetOf()) { ++checks > 1 }
       }
     }
 
@@ -319,6 +359,18 @@ class VimRegexTest {
         "Lorem Ipsum",
         options = enumSetOf(VimRegexOptions.IGNORE_CASE, VimRegexOptions.SMART_CASE)
       )
+    }
+
+    @Test
+    fun `test find all stops a catastrophic backtracking match attempt when cancelled`() {
+      val text = "a".repeat(14)
+      val editor = mockEditorFromText(text)
+      val regex = VimRegex("\\v(a+)+b")
+      var checks = 0
+      // The first check is made before the match attempt starts, so only a check inside it can cancel
+      assertThrows<CancellationException> {
+        regex.findAll(editor, 0, text.length, enumSetOf(), Int.MAX_VALUE) { ++checks > 1 }
+      }
     }
 
     private fun doTest(

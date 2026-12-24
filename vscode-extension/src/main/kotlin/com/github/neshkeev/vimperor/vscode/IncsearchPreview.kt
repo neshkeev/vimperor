@@ -8,12 +8,14 @@
 
 package com.github.neshkeev.vimperor.vscode
 
+import com.maddyhome.idea.vim.api.INCSEARCH_TIME_LIMIT_NS
 import com.maddyhome.idea.vim.api.IncsearchPreviewRequest
 import com.maddyhome.idea.vim.api.VimEditor
 import com.maddyhome.idea.vim.api.globalOptions
 import com.maddyhome.idea.vim.api.incsearchPreviewRequest
 import com.maddyhome.idea.vim.api.injector
 import com.maddyhome.idea.vim.api.pattern
+import com.maddyhome.idea.vim.api.runSearchWithin
 import com.maddyhome.idea.vim.common.TextRange
 import com.maddyhome.idea.vim.helper.exitVisualMode
 import com.maddyhome.idea.vim.state.mode.inCommandLineModeWithVisual
@@ -95,8 +97,20 @@ internal class IncsearchPreview(private val highlighter: Highlighter) {
 
     // A pattern being typed is an unfinished one - `\(` on its way to `\(foo\)` is not a regex yet -
     // so a failure here is the normal state of a half-typed search, not an error to report.
+    // A pattern being typed can also be one that backtracks without bound. Half a second is as long
+    // as the preview may hold the keystroke; past that it paints nothing and the caret stays put.
     val matches = try {
-      injector.searchHelper.findAll(vsCode, pattern, startLine, endLine, shouldIgnoreCase(pattern))
+      runSearchWithin(INCSEARCH_TIME_LIMIT_NS) { isCancelled ->
+        injector.searchHelper.findAll(
+          vsCode,
+          pattern,
+          startLine,
+          endLine,
+          shouldIgnoreCase(pattern),
+          Int.MAX_VALUE,
+          isCancelled,
+        )
+      } ?: emptyList()
     } catch (e: Throwable) {
       emptyList()
     }

@@ -99,6 +99,21 @@ class SearchHighlightTest {
     assertFalse(session.highlighter.isShowingAnything(), "`:nohlsearch` should leave nothing painted")
   }
 
+  /**
+   * `\v(a+)+b` against a long run of `a` backtracks without a bound. The search stops, the caret
+   * stays, and nothing is highlighted.
+   */
+  @Test
+  fun `test a pattern that backtracks catastrophically stops being highlighted`() {
+    val session = Session("a".repeat(24))
+    session.type("/")
+    session.type("\\v(a+)+b")
+    session.key("<CR>")
+
+    assertEquals(emptyList(), session.highlighter.matches)
+    assertEquals(0, session.fake.document.offsetAt(session.fake.selection.active))
+  }
+
   @Test
   fun `test a pattern that matches nothing paints nothing`() {
     val session = Session("one two")

@@ -135,6 +135,20 @@ class IncsearchTest {
     assertEquals(emptyList(), session.highlighter.matches)
   }
 
+  /**
+   * `\v(a+)+b` against a long run of `a` backtracks without a bound. The preview gives up and the
+   * caret stays where the prompt opened.
+   */
+  @Test
+  fun `test incsearch gives up on a pattern that backtracks catastrophically`() {
+    val session = Session("a".repeat(24) + "\nab")
+    session.type("/")
+    session.type("\\v(a+)+b")
+
+    assertEquals(emptyList(), session.highlighter.matches)
+    assertEquals(0, session.caretOffset)
+  }
+
   /** A half-typed regex is not a regex. `\(` on its way to `\(foo\)` must not throw or complain. */
   @Test
   fun `test a pattern that is not yet valid paints nothing and says nothing`() {

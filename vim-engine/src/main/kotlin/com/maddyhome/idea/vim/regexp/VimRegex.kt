@@ -37,6 +37,7 @@ import com.maddyhome.idea.vim.regexp.parser.VimRegexParserResult
 import com.maddyhome.idea.vim.regexp.parser.visitors.PatternVisitor
 import com.maddyhome.idea.vim.state.mode.Mode
 import com.maddyhome.idea.vim.state.mode.SelectionType
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Represents a compiled Vim pattern. Provides methods to
@@ -142,6 +143,19 @@ class VimRegex(
     editor: VimEditor,
     startIndex: Int = 0,
     options: MutableSet<VimRegexOptions> = noneOfEnum(),
+  ): VimMatchResult = findNext(editor, startIndex, options) { false }
+
+  /**
+   * Returns the first match of a pattern in the editor, that comes after the startIndex, unless [isCancelled] returns
+   * true first. [isCancelled] is polled before and during each match attempt.
+   *
+   * @throws CancellationException if [isCancelled] returns true
+   */
+  fun findNext(
+    editor: VimEditor,
+    startIndex: Int,
+    options: MutableSet<VimRegexOptions>,
+    isCancelled: () -> Boolean,
   ): VimMatchResult {
     /*
     if the startIndex is at the end of a line, start searching at the next position,
@@ -154,7 +168,8 @@ class VimRegex(
     val lineStartIndex = editor.getLineStartOffset(editor.offsetToBufferPosition(newStartIndex).line)
     var index = lineStartIndex
     while (index <= editor.text().length) {
-      val result = simulateNonExactNFA(editor, index, options)
+      if (isCancelled()) throw CancellationException("Search cancelled")
+      val result = simulateNonExactNFA(editor, index, options, isCancelled)
       index = when (result) {
         is VimMatchResult.Success -> {
           if (result.range.startOffset > newStartIndex) {
@@ -203,16 +218,29 @@ class VimRegex(
     editor: VimEditor,
     startIndex: Int = 0,
     options: MutableSet<VimRegexOptions> = noneOfEnum(),
+  ): VimMatchResult = findPrevious(editor, startIndex, options) { false }
+
+  /**
+   * Returns the first match of a pattern in the editor, that comes before the startIndex, unless [isCancelled] returns
+   * true first. [isCancelled] is polled before and during each match attempt.
+   *
+   * @throws CancellationException if [isCancelled] returns true
+   */
+  fun findPrevious(
+    editor: VimEditor,
+    startIndex: Int,
+    options: MutableSet<VimRegexOptions>,
+    isCancelled: () -> Boolean,
   ): VimMatchResult {
     val startLine = editor.offsetToBufferPosition(startIndex).line
-    val result = findLastMatchInLine(editor, startLine, startIndex - 1, options)
+    val result = findLastMatchInLine(editor, startLine, startIndex - 1, options, isCancelled)
     if (result is VimMatchResult.Success && result.range.startOffset < startIndex) {
       // there is a match at this line that starts before the startIndex
       return result
     } else {
       // try searching in previous lines, line by line until the start of the buffer
       for (currentLine in startLine - 1 downTo 0) {
-        val previous = findLastMatchInLine(editor, currentLine, options = options)
+        val previous = findLastMatchInLine(editor, currentLine, options = options, isCancelled = isCancelled)
         if (previous is VimMatchResult.Success) return previous
       }
       // there are no matches in the entire file
@@ -242,12 +270,14 @@ class VimRegex(
     line: Int,
     maxIndex: Int = editor.getLineEndOffset(line),
     options: MutableSet<VimRegexOptions>,
+    isCancelled: () -> Boolean,
   ): VimMatchResult {
     var index = editor.getLineStartOffset(line)
     var prevResult: VimMatchResult = VimMatchResult.Failure(VimRegexErrors.E486)
     val returnEndPosition = options.contains(VimRegexOptions.WANT_END_POSITION)
     while (index <= maxIndex) {
-      val result = simulateNonExactNFA(editor, index, options)
+      if (isCancelled()) throw CancellationException("Search cancelled")
+      val result = simulateNonExactNFA(editor, index, options, isCancelled)
       when (result) {
         // no more matches in this line, break out of the loop
         is VimMatchResult.Failure -> break
@@ -281,11 +311,30 @@ class VimRegex(
     maxIndex: Int = editor.text().length,
     options: MutableSet<VimRegexOptions> = noneOfEnum(),
     maxMatches: Int = Int.MAX_VALUE,
+  ): List<VimMatchResult.Success> = findAll(editor, startIndex, maxIndex, options, maxMatches) { false }
+
+  /**
+   * Returns all occurrences of a pattern within the editor, beginning at the specified index, unless [isCancelled]
+   * returns true first.
+   *
+   * [isCancelled] is also polled during each match attempt, so a pattern that backtracks does not outlive the
+   * caller's interest in the result.
+   *
+   * @throws CancellationException if [isCancelled] returns true
+   */
+  fun findAll(
+    editor: VimEditor,
+    startIndex: Int,
+    maxIndex: Int,
+    options: MutableSet<VimRegexOptions>,
+    maxMatches: Int,
+    isCancelled: () -> Boolean,
   ): List<VimMatchResult.Success> {
     var index = startIndex
     val foundMatches: MutableList<VimMatchResult.Success> = emptyList<VimMatchResult.Success>().toMutableList()
     while (index < maxIndex && foundMatches.size < maxMatches) {
-      val result = simulateNonExactNFA(editor, index, options)
+      if (isCancelled()) throw CancellationException("Search cancelled")
+      val result = simulateNonExactNFA(editor, index, options, isCancelled)
       when (result) {
         /**
          * A match was found, add it to foundMatches and increment
@@ -593,8 +642,9 @@ class VimRegex(
     editor: VimEditor,
     index: Int = 0,
     options: MutableSet<VimRegexOptions>,
+    isCancelled: () -> Boolean = { false },
   ): VimMatchResult {
-    return VimRegexEngine.simulate(nonExactNFA, editor, index, shouldIgnoreCase(options))
+    return VimRegexEngine.simulate(nonExactNFA, editor, index, shouldIgnoreCase(options), isCancelled)
   }
 
   /**

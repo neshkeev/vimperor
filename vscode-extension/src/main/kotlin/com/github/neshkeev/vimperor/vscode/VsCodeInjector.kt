@@ -832,7 +832,22 @@ open class VsCodeInjector(
           highlighter.clear(editor)
           return
         }
-        val matches = searchHelper.findAll(editor, pattern, 0, -1, shouldIgnoreCase(pattern))
+        val ignoreCase = shouldIgnoreCase(pattern)
+        // A pattern that already ran out of time stays unhighlighted until it changes. Searching it
+        // again on the next scroll or edit would block the editor for the same two seconds.
+        if (gaveUpOn == pattern to ignoreCase) {
+          highlighter.clear(editor)
+          return
+        }
+        val matches = runSearchWithin(SEARCH_TIME_LIMIT_NS) { isCancelled ->
+          searchHelper.findAll(editor, pattern, 0, -1, ignoreCase, Int.MAX_VALUE, isCancelled)
+        }
+        if (matches == null) {
+          gaveUpOn = pattern to ignoreCase
+          highlighter.clear(editor)
+          return
+        }
+        gaveUpOn = null
         highlighter.showMatches(editor, matches)
       }
 
@@ -884,6 +899,9 @@ open class VsCodeInjector(
       override fun updateSearchCount(matchOffset: Int) {}
 
       override var showSearchHighlight: Boolean = false
+
+      /** The pattern `'hlsearch'` gave up on, with the ignore-case bit it was searched under. */
+      private var gaveUpOn: Pair<String, Boolean>? = null
 
       /** `'ignorecase'`, softened by `'smartcase'` when the pattern has an uppercase letter. */
       private fun shouldIgnoreCase(pattern: String): Boolean {

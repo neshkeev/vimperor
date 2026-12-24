@@ -29,7 +29,36 @@ import com.maddyhome.idea.vim.state.mode.inVisualMode
 import com.maddyhome.idea.vim.annotations.Contract
 import com.maddyhome.idea.vim.annotations.Range
 import kotlin.math.abs
+import com.maddyhome.idea.vim.helper.nanoTime
 import com.maddyhome.idea.vim.helper.toEnumSet
+import kotlin.coroutines.cancellation.CancellationException
+
+/**
+ * How long a user search or a `'hlsearch'` pass may run before it stops.
+ *
+ * IntelliJ shows a progress after 200 ms and `<Esc>` ends the search. A key cannot arrive while the
+ * search is on the stack here, because the extension host is the one thread, so the search stops
+ * itself after this long and reports Interrupted. Two seconds is the budget IntelliJ gives
+ * highlighting, the same limit on blocking the editor.
+ */
+const val SEARCH_TIME_LIMIT_NS: Long = 2_000_000_000L
+
+/** How long an `'incsearch'` preview may run. Typing has to stay ahead of the search. */
+const val INCSEARCH_TIME_LIMIT_NS: Long = 500_000_000L
+
+/**
+ * The result of [search], or null if it is stopped because [limitNanos] passed.
+ *
+ * A search that finds nothing returns its own empty result. Null is only the deadline.
+ */
+fun <T> runSearchWithin(limitNanos: Long, search: (isCancelled: () -> Boolean) -> T): T? {
+  val started = nanoTime()
+  return try {
+    search { nanoTime() - started >= limitNanos }
+  } catch (_: CancellationException) {
+    null
+  }
+}
 
 // todo all this methods should return Long since editor.fileSize is long
 // todo same for TextRange and motions
@@ -277,6 +306,33 @@ abstract class VimSearchHelperBase : VimSearchHelper {
     startOffset: Int,
     count: Int,
     searchOptions: MutableSet<SearchOptions>?,
+  ): TextRange? = interruptibly(editor) { isCancelled ->
+    findPattern(editor, pattern, startOffset, count, searchOptions, isCancelled)
+  }
+
+  /**
+   * Runs [search] and stops it once [SEARCH_TIME_LIMIT_NS] has passed.
+   *
+   * IntelliJ overrides this with a progress `<Esc>` can stop. The deadline stands in for that
+   * progress, and Interrupted is the message `<Esc>` leaves.
+   */
+  protected open fun interruptibly(editor: VimEditor, search: (isCancelled: () -> Boolean) -> TextRange?): TextRange? {
+    val started = nanoTime()
+    return try {
+      search { nanoTime() - started >= SEARCH_TIME_LIMIT_NS }
+    } catch (_: CancellationException) {
+      injector.messages.showErrorMessage(editor, injector.messages.message("message.search.interrupted"))
+      null
+    }
+  }
+
+  override fun findPattern(
+    editor: VimEditor,
+    pattern: String?,
+    startOffset: Int,
+    count: Int,
+    searchOptions: MutableSet<SearchOptions>?,
+    isCancelled: () -> Boolean,
   ): TextRange? {
     if (pattern.isNullOrEmpty()) return null
 
@@ -307,9 +363,9 @@ abstract class VimSearchHelperBase : VimSearchHelper {
     }
 
     var result = if (dir === Direction.FORWARDS) {
-      findNextWithWrapscan(editor, regex, startOffset, options, wrap, showMessages)
+      findNextWithWrapscan(editor, regex, startOffset, options, wrap, showMessages, isCancelled)
     } else {
-      findPreviousWithWrapscan(editor, regex, startOffset, options, wrap, showMessages)
+      findPreviousWithWrapscan(editor, regex, startOffset, options, wrap, showMessages, isCancelled)
     }
 
     if (result is VimMatchResult.Failure) {
@@ -332,9 +388,9 @@ abstract class VimSearchHelperBase : VimSearchHelper {
       val nextOffset = (result as VimMatchResult.Success).range.startOffset
       result =
         if (dir === Direction.FORWARDS) {
-          findNextWithWrapscan(editor, regex, nextOffset, options, wrap, showMessages)
+          findNextWithWrapscan(editor, regex, nextOffset, options, wrap, showMessages, isCancelled)
         } else {
-          findPreviousWithWrapscan(editor, regex, nextOffset, options, wrap, showMessages)
+          findPreviousWithWrapscan(editor, regex, nextOffset, options, wrap, showMessages, isCancelled)
         }
       if (result is VimMatchResult.Failure) {
         // We know this isn't pattern not found...
@@ -363,8 +419,9 @@ abstract class VimSearchHelperBase : VimSearchHelper {
     options: MutableSet<VimRegexOptions>,
     wrapscan: Boolean,
     showMessages: Boolean,
+    isCancelled: () -> Boolean,
   ): VimMatchResult {
-    val result = regex.findNext(editor, startIndex, options)
+    val result = regex.findNext(editor, startIndex, options, isCancelled)
     if (result is VimMatchResult.Failure && wrapscan) {
       if (showMessages) {
         // search hit BOTTOM, continuing at TOP
@@ -372,7 +429,7 @@ abstract class VimSearchHelperBase : VimSearchHelper {
       }
       // Start searching from the start of the file, but accept a match at the start offset
       val newOptions = options.toEnumSet().also { it.add(VimRegexOptions.CAN_MATCH_START_LOCATION) }
-      return regex.findNext(editor, 0, newOptions)
+      return regex.findNext(editor, 0, newOptions, isCancelled)
     }
     return result
   }
@@ -384,14 +441,15 @@ abstract class VimSearchHelperBase : VimSearchHelper {
     options: MutableSet<VimRegexOptions>,
     wrapscan: Boolean,
     showMessages: Boolean,
+    isCancelled: () -> Boolean,
   ): VimMatchResult {
-    val result = regex.findPrevious(editor, startIndex, options)
+    val result = regex.findPrevious(editor, startIndex, options, isCancelled)
     if (result is VimMatchResult.Failure && wrapscan) {
       if (showMessages) {
         // search hit TOP, continuing at BOTTOM
         injector.messages.showMessage(editor, injector.messages.message("message.search.hit.top"))
       }
-      return regex.findPrevious(editor, editor.fileSize().toInt() - 1, options)
+      return regex.findPrevious(editor, editor.fileSize().toInt() - 1, options, isCancelled)
     }
     return result
   }
@@ -414,6 +472,16 @@ abstract class VimSearchHelperBase : VimSearchHelper {
     endLine: Int,
     ignoreCase: Boolean,
     maxCount: Int,
+  ): List<TextRange> = findAll(editor, pattern, startLine, endLine, ignoreCase, maxCount) { false }
+
+  override fun findAll(
+    editor: VimEditor,
+    pattern: String,
+    startLine: Int,
+    endLine: Int,
+    ignoreCase: Boolean,
+    maxCount: Int,
+    isCancelled: () -> Boolean,
   ): List<TextRange> {
     val options = enumSetOf<VimRegexOptions>()
     // If we are explicitly asked to ignore case, assume that smartcase check has already taken place
@@ -431,6 +499,7 @@ abstract class VimSearchHelperBase : VimSearchHelper {
       editor.getLineEndOffset(if (endLine == -1) editor.lineCount() - 1 else endLine) + 1,
       options,
       maxCount,
+      isCancelled,
     ).map { it.range }
   }
 

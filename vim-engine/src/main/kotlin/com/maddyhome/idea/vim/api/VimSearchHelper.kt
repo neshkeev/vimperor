@@ -209,6 +209,23 @@ interface VimSearchHelper {
   ): TextRange?
 
   /**
+   * Find text matching the given pattern, unless [isCancelled] returns true first.
+   *
+   * Stopping the search is up to the caller. The overload without [isCancelled] is the one a user
+   * starts, and that one stops itself — see [VimSearchHelperBase].
+   *
+   * @throws kotlin.coroutines.cancellation.CancellationException if [isCancelled] returns true
+   */
+  fun findPattern(
+    editor: VimEditor,
+    pattern: String?,
+    startOffset: Int,
+    count: Int,
+    searchOptions: MutableSet<SearchOptions>?,
+    isCancelled: () -> Boolean,
+  ): TextRange?
+
+  /**
    * Find all occurrences of the pattern.
    *
    * @param editor      The editor to search in
@@ -233,6 +250,24 @@ interface VimSearchHelper {
     startLine: Int,
     endLine: Int,
     ignoreCase: Boolean,
+  ): List<TextRange>
+
+  /**
+   * Find all occurrences of the pattern, unless [isCancelled] returns true first.
+   *
+   * [isCancelled] is polled during each match attempt, so a pattern that backtracks does not outlive
+   * the caller's interest in the result.
+   *
+   * @throws kotlin.coroutines.cancellation.CancellationException if [isCancelled] returns true
+   */
+  fun findAll(
+    editor: VimEditor,
+    pattern: String,
+    startLine: Int,
+    endLine: Int,
+    ignoreCase: Boolean,
+    maxCount: Int,
+    isCancelled: () -> Boolean,
   ): List<TextRange>
 
   fun findNextCharacterOnLine(
