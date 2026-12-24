@@ -138,9 +138,9 @@ interface VimMarkService {
   fun updateMarksFromInsert(editor: VimEditor, insertStartOffset: Int, insertLength: Int)
 
   /**
-   * This updates all the marks for a file whenever text is deleted from the file. If the line that contains a mark
-   * is completely deleted then the mark is deleted too. If the deleted text is before the marked line, the mark is
-   * moved up by the number of deleted lines.
+   * This updates all the marks for a file whenever text is deleted from the file. A lowercase mark on a line that
+   * is completely deleted is removed. An uppercase or numbered mark is kept, on the line that takes the deleted
+   * line's place. A mark below the deleted text moves up by the number of deleted lines.
    *
    * @param editor          The modified editor
    * @param delStartOffset  The offset within the editor where the deletion occurred
