@@ -2,6 +2,56 @@
 
 The Marketplace renders this file on the extension's page, under Changelog.
 
+## [Unreleased]
+
+### Added
+
+- **`<C-R><C-R>`, `<C-R><C-O>` and `<C-R><C-P>` insert a register.** Insert mode only had
+  `<C-R>`, so the second key was taken as a register name, rejected, and the name typed after it
+  went in as text. The three chords insert the register the same way `<C-R>` does.
+
+- **Tab after `:!` completes the program.** The `!` was part of the command name, so the matches
+  were Ex commands. `:!`, `:w !` and `:r !` complete the program from `PATH`, and the words after
+  it as files. `:w!` and `:e!` still complete a file.
+
+### Fixed
+
+- **`:w !cmd` created a file named `!cmd`.** The buffer, or the given range, is the command's
+  input, and the output is shown. A `|` in that command is passed to the shell.
+  `:w file | set number` still runs both commands, and `:w! file` still forces the write.
+
+- **`:r !cmd` read a file named `!cmd`.** A space before the bang made the rest a path. The
+  command runs and its output is inserted. `:r!cmd`, with the bang on the name, already did.
+
+- **`]p` pasted a line with the indent it was yanked with.** `]p`, `[p`, `]P` and `[P` only
+  turned reindent off. The first non-empty line of a linewise put takes the caret line's indent,
+  and the other lines keep their distance from it. An empty line stays empty. A line that would
+  pass column 0 stops there. Characterwise text is unchanged, and `p` keeps the yanked indent.
+  A Visual put is unchanged.
+
+- **A search for `\v(a+)+b` did not return.** The backtracker took exponential time on a long run
+  of `a`, and nothing could stop one match. `/`, `n` and `*` stop after two seconds and report
+  `Interrupted`. `'hlsearch'` leaves that pattern unhighlighted until it changes. `'incsearch'`
+  stops after half a second, paints nothing, and leaves the caret where the prompt opened.
+
+- **`99[{` landed in the previous function.** When the count could not be reached, every bracket
+  on the way was remembered, including pairs that were already closed, so a plain `[{` could stop
+  on a closed bracket before the caret. It stops at the outermost unclosed bracket. `]}` does the
+  same forwards. A text object whose count cannot be reached selects nothing.
+
+- **A long variable name stalled `:source`.** A name such as `a_b_c_d` could be split into
+  sub-names in exponentially many ways, so a `let` of a long underscore-separated name took
+  seconds while a vimrc loaded. The name is read in one pass, and the same names parse.
+
+- **`round()` rounded the wrong way near a half.** Adding `0.5` before truncating can itself
+  round, so the largest double below one half came out as `1`, and an odd integer past 2^52
+  rounded up. Halfway cases followed bankers' rounding, so `round(4.5)` was `4`. The fractional
+  part is compared with one half, and a tie rounds away from zero.
+
+- **`float2nr()` of a large negative was off by one.** A value below the range became
+  `-2147483648`, and `NaN` became `0`. The low bound is `-2147483647`, and `NaN` is
+  `-2147483648`.
+
 ## [0.0.21] 2026-12-17
 
 ### Fixed
