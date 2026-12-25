@@ -1711,7 +1711,7 @@
   },
   {
     "keys": "[P",
-    "class": "com.maddyhome.idea.vim.action.copy.PutTextBeforeCursorNoIndentAction",
+    "class": "com.maddyhome.idea.vim.action.copy.PutTextBeforeCursorAdjustIndentAction",
     "modes": "N",
     "description": "Like P, but adjust the indent of the put text to the current line."
   },
@@ -1753,7 +1753,7 @@
   },
   {
     "keys": "[p",
-    "class": "com.maddyhome.idea.vim.action.copy.PutTextBeforeCursorNoIndentAction",
+    "class": "com.maddyhome.idea.vim.action.copy.PutTextBeforeCursorAdjustIndentAction",
     "modes": "N",
     "description": "Like P, but adjust the indent of the put text to the current line."
   },
@@ -1795,7 +1795,7 @@
   },
   {
     "keys": "]P",
-    "class": "com.maddyhome.idea.vim.action.copy.PutTextBeforeCursorNoIndentAction",
+    "class": "com.maddyhome.idea.vim.action.copy.PutTextBeforeCursorAdjustIndentAction",
     "modes": "N",
     "description": "Like P, but adjust the indent of the put text to the current line."
   },
@@ -1837,7 +1837,7 @@
   },
   {
     "keys": "]p",
-    "class": "com.maddyhome.idea.vim.action.copy.PutTextAfterCursorNoIndentAction",
+    "class": "com.maddyhome.idea.vim.action.copy.PutTextAfterCursorAdjustIndentAction",
     "modes": "N",
     "description": "Like p, but adjust the indent of the put text to the current line."
   },

@@ -14,6 +14,7 @@ import com.maddyhome.idea.vim.api.MutableVimEditor
 import com.maddyhome.idea.vim.api.VimCaret
 import com.maddyhome.idea.vim.api.VimEditor
 import com.maddyhome.idea.vim.api.VirtualBufferKind
+import com.maddyhome.idea.vim.api.getLeadingWhitespace
 import com.maddyhome.idea.vim.api.getLineEndForOffset
 import com.maddyhome.idea.vim.api.getLineEndOffset
 import com.maddyhome.idea.vim.api.getText
@@ -541,13 +542,15 @@ abstract class VimPutBase : VimPut {
     notifyAboutIdeaPut(editor)
     if (data.visualSelection?.typeInEditor?.isLine == true && editor.isOneLineMode()) return updated
     // Asked before `prepareDocumentAndGetStartOffsets`, which is what adds the line break an
-    // appended last line is terminated by.
+    // appended last line is terminated by. The indent is the line the caret is on, read before
+    // that break exists.
     val appending = appendsPastLastLine(editor, updated, data)
+    val prepared = indentAdjusted(editor, updated, data, text)
     val startOffsets = prepareDocumentAndGetStartOffsets(editor, updated, text.typeInRegister, data, additionalData)
     // A line-wise put writes whole lines, so `processText` gave the text a trailing line separator.
     // An appended last line is terminated by the break in front of it instead, and keeping both
     // leaves an empty line below it.
-    val textToPut = if (appending) text.copiedText.text.removeSuffix("\n") else text.copiedText.text
+    val textToPut = if (appending) prepared.removeSuffix("\n") else prepared
 
     startOffsets.forEach { startOffset ->
       val selectionType = data.visualSelection?.typeInEditor ?: SelectionType.CHARACTER_WISE
@@ -569,6 +572,22 @@ abstract class VimPutBase : VimPut {
     }
     return updated
   }
+
+  /**
+   * `]p` and `[p` shift a linewise put onto the caret line's indent.
+   *
+   * The first non-empty line is moved to that indent and every other line keeps its distance from
+   * it, so a block yanked at column 0 and put under an indent of four lands four columns deeper,
+   * including its own nested lines. An empty line stays empty, and a line that would pass column 0
+   * stops there. Characterwise text is put as it is: `]p` after `yiw` is `p`.
+   */
+  private fun indentAdjusted(editor: VimEditor, caret: VimCaret, data: PutData, text: ProcessedTextData): String {
+    if (!adjustsIndent(data, text)) return text.copiedText.text
+    return editor.indentLikeLine(caret.getBufferPosition().line, text.copiedText.text)
+  }
+
+  private fun adjustsIndent(data: PutData, text: ProcessedTextData): Boolean =
+    data.adjustIndentToCurrentLine && text.typeInRegister.isLine
 
   @VimLockLabel.SelfSynchronized
   override fun putTextForCaret(
@@ -608,7 +627,8 @@ abstract class VimPutBase : VimPut {
   ) {
     val visualSelection = data.visualSelection
     val selectionType = visualSelection?.typeInEditor ?: SelectionType.CHARACTER_WISE
-    if (injector.globalOptions().clipboard.contains(OptionConstants.clipboard_ideaput)) {
+    // ]p has already chosen the indent. An IDE paste would reformat the lines a second time.
+    if (!adjustsIndent(data, text) && injector.globalOptions().clipboard.contains(OptionConstants.clipboard_ideaput)) {
       val idePasteProvider = getProviderForPasteViaIde(editor, text.typeInRegister, data)
       if (idePasteProvider != null) {
         logger.debug("Perform put via idea paste")
@@ -627,6 +647,30 @@ abstract class VimPutBase : VimPut {
     val logger: VimLogger by lazy { vimLogger<VimPutBase>() }
   }
 }
+
+/**
+ * Shifts [text] so its first non-empty line has the indent of [line].
+ *
+ * The width is columns, a tab counted out to the next stop, and the result is whatever this file
+ * indents with. Empty lines stay empty.
+ */
+private fun VimEditor.indentLikeLine(line: Int, text: String): String {
+  val textLines = text.split('\n')
+  val firstIndentedLine = textLines.firstOrNull { it.isNotEmpty() } ?: return text
+  val shift = indentConfig.getIndentWidth(getLeadingWhitespace(line)) -
+    indentConfig.getIndentWidth(firstIndentedLine.leadingWhitespace())
+  return textLines.joinToString("\n") { textLine ->
+    if (textLine.isEmpty()) {
+      textLine
+    } else {
+      val leadingWhitespace = textLine.leadingWhitespace()
+      val shiftedWidth = max(0, indentConfig.getIndentWidth(leadingWhitespace) + shift)
+      indentConfig.createIndentBySize(shiftedWidth) + textLine.substring(leadingWhitespace.length)
+    }
+  }
+}
+
+private fun String.leadingWhitespace() = takeWhile { it == ' ' || it == '\t' }
 
 // This is taken from StringUtil of IntelliJ IDEA
 private fun CharSequence.getLineBreakCount(): Int {

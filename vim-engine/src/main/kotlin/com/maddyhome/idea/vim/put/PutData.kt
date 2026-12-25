@@ -27,6 +27,12 @@ data class PutData(
   val caretAfterInsertedText: Boolean,
   val putToLine: Int = -1,
   val putBeforeLine: Boolean = false,
+  /**
+   * `]p` and `[p`. The put lines take the caret line's indent: the first non-empty line is shifted
+   * to it and the others keep their indent relative to it. `rawIndent` only says whether an IDE
+   * paste may reindent, which leaves the yanked indent where it was.
+   */
+  val adjustIndentToCurrentLine: Boolean = false,
 ) {
   val indent: Boolean =
     if (rawIndent && textData?.typeInRegister != SelectionType.LINE_WISE && visualSelection?.typeInEditor != SelectionType.LINE_WISE) false else rawIndent
