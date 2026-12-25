@@ -1335,7 +1335,7 @@
     "keys": "<S-Tab>",
     "class": "com.maddyhome.idea.vim.action.ex.CommandLineCompletionBackwardAction",
     "modes": "C",
-    "description": "In Command-line mode, complete the Ex command name or file name before the cursor, cycling through the matches backwards."
+    "description": "In Command-line mode, complete the Ex command name, a file name, or the program of a :! command before the cursor, cycling through the matches backwards."
   },
   {
     "keys": "<S-Up>",
@@ -1365,7 +1365,7 @@
     "keys": "<Tab>",
     "class": "com.maddyhome.idea.vim.action.ex.CommandLineCompletionAction",
     "modes": "C",
-    "description": "In Command-line mode, complete the Ex command name or file name before the cursor. Repeat to cycle through the matches."
+    "description": "In Command-line mode, complete the Ex command name, a file name, or the program of a :! command before the cursor. Repeat to cycle through the matches."
   },
   {
     "keys": "<Tab>",

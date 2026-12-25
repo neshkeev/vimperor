@@ -67,6 +67,17 @@ class HeadlessMultipleCommandsTest {
   // ---- the ordinary case -------------------------------------------------------------------------
 
   @Test
+  fun `test a bar after a file write still runs the next command`() {
+    val s = session()
+    s.run("set nonumber")
+    // `:w!` rather than `:w`: this host's findFile answers that every path exists, so a plain
+    // `:w` stops at E37 and never reaches the command after the bar.
+    s.run("w! /tmp/out.txt | set number")
+
+    assertTrue(injector.options(s.editor).number, "the command after :w should have run")
+  }
+
+  @Test
   fun `test two commands separated by a bar both run`() {
     val s = session()
 

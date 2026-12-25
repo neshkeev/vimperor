@@ -8,6 +8,8 @@
 
 package com.intellij.vim.processors
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 /**
@@ -28,4 +30,12 @@ data class ExCommandBean(
   val delimitedSections: Int = 0,
   /** The line `:help` shows beside the command name. See `CommandBean.description`. */
   val description: String = "",
+  /** Omitted from the JSON when false, which is every command that does not take a path. */
+  @OptIn(ExperimentalSerializationApi::class)
+  @EncodeDefault(EncodeDefault.Mode.NEVER)
+  val fileArgument: Boolean = false,
+  /** Omitted from the JSON when false. See [com.intellij.vim.annotations.ExCommand.shellCommandArgument]. */
+  @OptIn(ExperimentalSerializationApi::class)
+  @EncodeDefault(EncodeDefault.Mode.NEVER)
+  val shellCommandArgument: Boolean = false,
 )

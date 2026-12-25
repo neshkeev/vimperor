@@ -213,7 +213,8 @@
   "bro[wse]": {
     "class": "com.maddyhome.idea.vim.vimscript.model.commands.EditFileCommand",
     "standardConstructor": true,
-    "description": "Open [file] in the current window."
+    "description": "Open [file] in the current window.",
+    "fileArgument": true
   },
   "bufd[o]": {
     "class": "com.maddyhome.idea.vim.vimscript.model.commands.BufDoCommand",
@@ -524,12 +525,14 @@
   "dr[op]": {
     "class": "com.maddyhome.idea.vim.vimscript.model.commands.EditFileCommand",
     "standardConstructor": true,
-    "description": "Open [file] in the current window."
+    "description": "Open [file] in the current window.",
+    "fileArgument": true
   },
   "e[dit]": {
     "class": "com.maddyhome.idea.vim.vimscript.model.commands.EditFileCommand",
     "standardConstructor": true,
-    "description": "Open [file] in the current window."
+    "description": "Open [file] in the current window.",
+    "fileArgument": true
   },
   "ea[rlier]": {
     "class": "com.maddyhome.idea.vim.vimscript.model.commands.EarlierCommand",
@@ -609,7 +612,8 @@
   "fin[d]": {
     "class": "com.maddyhome.idea.vim.vimscript.model.commands.FindFileCommand",
     "standardConstructor": true,
-    "description": "Find {file} in the project and open it. Without an argument, open the IDE's Go to File popup."
+    "description": "Find {file} in the project and open it. Without an argument, open the IDE's Go to File popup.",
+    "fileArgument": true
   },
   "fir[st]": {
     "class": "com.maddyhome.idea.vim.vimscript.model.commands.SelectFirstFileCommand",
@@ -1103,7 +1107,8 @@
   "new": {
     "class": "com.maddyhome.idea.vim.vimscript.model.commands.NewWindowCommand",
     "standardConstructor": true,
-    "description": "Split the window and open a new, empty buffer in it."
+    "description": "Split the window and open a new, empty buffer in it.",
+    "fileArgument": true
   },
   "nm[ap]": {
     "class": "com.maddyhome.idea.vim.vimscript.model.commands.mapping.MapCommand",
@@ -1340,7 +1345,9 @@
     "class": "com.maddyhome.idea.vim.vimscript.model.commands.ReadCommand",
     "standardConstructor": true,
     "barSeparates": false,
-    "description": "Insert {file} below the cursor or line [range]; with :read !{cmd}, insert the output of {cmd} instead."
+    "description": "Insert {file} below the cursor or line [range]; with :read !{cmd}, insert the output of {cmd} instead.",
+    "fileArgument": true,
+    "shellCommandArgument": true
   },
   "rec[over]": {
     "class": "com.maddyhome.idea.vim.vimscript.model.commands.RecoverCommand",
@@ -1536,7 +1543,8 @@
   "so[urce]": {
     "class": "com.maddyhome.idea.vim.vimscript.model.commands.SourceCommand",
     "standardConstructor": true,
-    "description": "Read and execute Ex commands from the file {file}."
+    "description": "Read and execute Ex commands from the file {file}.",
+    "fileArgument": true
   },
   "sor[t]": {
     "class": "com.maddyhome.idea.vim.vimscript.model.commands.SortCommand",
@@ -1547,7 +1555,8 @@
   "sp[lit]": {
     "class": "com.maddyhome.idea.vim.vimscript.model.commands.SplitCommand",
     "standardConstructor": false,
-    "description": "Split the current editor window in two, horizontally for :split and vertically for :vsplit. With [file], open it in the new split."
+    "description": "Split the current editor window in two, horizontally for :split and vertically for :vsplit. With [file], open it in the new split.",
+    "fileArgument": true
   },
   "spe[llgood]": {
     "class": "com.github.neshkeev.vimperor.vimscript.model.commands.SpellGoodCommand",
@@ -1895,12 +1904,14 @@
   "vi[sual]": {
     "class": "com.maddyhome.idea.vim.vimscript.model.commands.EditFileCommand",
     "standardConstructor": true,
-    "description": "Open [file] in the current window."
+    "description": "Open [file] in the current window.",
+    "fileArgument": true
   },
   "vie[w]": {
     "class": "com.maddyhome.idea.vim.vimscript.model.commands.EditFileCommand",
     "standardConstructor": true,
-    "description": "Open [file] in the current window."
+    "description": "Open [file] in the current window.",
+    "fileArgument": true
   },
   "vim[grep]": {
     "class": "com.github.neshkeev.vimperor.vimscript.model.commands.VimGrepCommand",
@@ -1935,12 +1946,14 @@
   "vne[w]": {
     "class": "com.maddyhome.idea.vim.vimscript.model.commands.NewVerticalWindowCommand",
     "standardConstructor": true,
-    "description": "Split the window vertically and open a new, empty buffer in it."
+    "description": "Split the window vertically and open a new, empty buffer in it.",
+    "fileArgument": true
   },
   "vs[plit]": {
     "class": "com.maddyhome.idea.vim.vimscript.model.commands.SplitCommand",
     "standardConstructor": false,
-    "description": "Split the current editor window in two, horizontally for :split and vertically for :vsplit. With [file], open it in the new split."
+    "description": "Split the current editor window in two, horizontally for :split and vertically for :vsplit. With [file], open it in the new split.",
+    "fileArgument": true
   },
   "vu[nmap]": {
     "class": "com.maddyhome.idea.vim.vimscript.model.commands.mapping.UnMapCommand",
@@ -1955,7 +1968,9 @@
   "w[rite]": {
     "class": "com.maddyhome.idea.vim.vimscript.model.commands.WriteCommand",
     "standardConstructor": true,
-    "description": "Save the current file. With {file}, write [range] lines (default all lines) to {file}; use [!] to overwrite an existing file."
+    "description": "Save the current file. With {file}, write [range] lines (default all lines) to {file}; use [!] to overwrite an existing file. With !{cmd}, pass those lines to {cmd} as its input and show its output.",
+    "fileArgument": true,
+    "shellCommandArgument": true
   },
   "wa[ll]": {
     "class": "com.maddyhome.idea.vim.vimscript.model.commands.WriteAllCommand",

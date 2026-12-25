@@ -57,6 +57,7 @@ data class EditNewFileCommand(val range: Range, val modifier: CommandModifier, v
  */
 @ExCommand(
   command = "new",
+  fileArgument = true,
   description = "Split the window and open a new, empty buffer in it.",
 )
 data class NewWindowCommand(val range: Range, val modifier: CommandModifier, val argument: String) :
@@ -78,6 +79,7 @@ data class NewWindowCommand(val range: Range, val modifier: CommandModifier, val
 /** see "h :vnew" - [NewWindowCommand] the other way up. */
 @ExCommand(
   command = "vne[w]",
+  fileArgument = true,
   description = "Split the window vertically and open a new, empty buffer in it.",
 )
 data class NewVerticalWindowCommand(val range: Range, val modifier: CommandModifier, val argument: String) :

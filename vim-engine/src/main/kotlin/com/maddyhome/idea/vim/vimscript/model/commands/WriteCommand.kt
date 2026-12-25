@@ -12,8 +12,10 @@ import com.intellij.vim.annotations.ExCommand
 import com.maddyhome.idea.vim.api.ExecutionContext
 import com.maddyhome.idea.vim.api.VimEditor
 import com.maddyhome.idea.vim.api.getText
+import com.maddyhome.idea.vim.api.globalOptions
 import com.maddyhome.idea.vim.api.injector
 import com.maddyhome.idea.vim.command.OperatorArguments
+import com.maddyhome.idea.vim.ex.exExceptionMessage
 import com.maddyhome.idea.vim.ex.ranges.Range
 import com.maddyhome.idea.vim.ex.ranges.toTextRange
 import com.maddyhome.idea.vim.vimscript.model.ExecutionResult
@@ -23,7 +25,9 @@ import com.maddyhome.idea.vim.vimscript.model.ExecutionResult
  */
 @ExCommand(
   command = "w[rite]",
-  description = "Save the current file. With {file}, write [range] lines (default all lines) to {file}; use [!] to overwrite an existing file.",
+  fileArgument = true,
+  shellCommandArgument = true,
+  description = "Save the current file. With {file}, write [range] lines (default all lines) to {file}; use [!] to overwrite an existing file. With !{cmd}, pass those lines to {cmd} as its input and show its output.",
 )
 data class WriteCommand(val range: Range, val modifier: CommandModifier, val argument: String) :
   Command.SingleExecution(range, modifier, argument) {
@@ -40,6 +44,11 @@ data class WriteCommand(val range: Range, val modifier: CommandModifier, val arg
       injector.file.saveFile(editor, context)
       return ExecutionResult.Success
     }
+    // `:w !cmd` is not a file named `!cmd`. The space is what makes it a shell command; `:w!`
+    // is still a forced write, and its bang never reaches this argument.
+    if (argument.startsWith('!')) {
+      return writeToShellCommand(editor, context, argument.drop(1))
+    }
     val path = injector.pathExpansion.expandPath(argument.trim(), editor)
     val fileExists = injector.file.findFile(path, context) != null
     if (modifier != CommandModifier.BANG && fileExists) {
@@ -47,6 +56,23 @@ data class WriteCommand(val range: Range, val modifier: CommandModifier, val arg
       return ExecutionResult.Error
     }
     injector.file.createFile(path, context, getText(editor), editor)
+    return ExecutionResult.Success
+  }
+
+  private fun writeToShellCommand(editor: VimEditor, context: ExecutionContext, command: String): ExecutionResult {
+    if (command.isBlank()) {
+      throw exExceptionMessage("E471")
+    }
+    val output = injector.processGroup.executeCommand(editor, command, getText(editor), null, injector.globalOptions())
+    val outputPanel = injector.outputPanel.getOrCreate(editor, context)
+    outputPanel.clearText()
+    outputPanel.addText(output.orEmpty(), isNewLine = false)
+    val exitCode = injector.processGroup.lastExitCode
+    if (exitCode != null && exitCode != 0) {
+      outputPanel.addText("\nshell returned $exitCode", isNewLine = false)
+      injector.messages.indicateError()
+    }
+    outputPanel.show(requireHitEnter = true)
     return ExecutionResult.Success
   }
 

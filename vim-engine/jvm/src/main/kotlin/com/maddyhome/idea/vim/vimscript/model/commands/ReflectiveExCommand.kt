@@ -27,6 +27,8 @@ internal fun lazyExCommand(
   barSeparates: Boolean = true,
   delimitedSections: Int = 0,
   description: String = "",
+  fileArgument: Boolean = false,
+  shellCommandArgument: Boolean = false,
 ): LazyExCommandInstance {
   @Suppress("UNCHECKED_CAST")
   val kClass = classLoader.loadClass(className).kotlin as KClass<out Command>
@@ -45,5 +47,13 @@ internal fun lazyExCommand(
       ctor.call(range, modifier, argument)
     }
   }
-  return LazyExCommandInstance(kClass, factory, barSeparates, delimitedSections, description)
+  return LazyExCommandInstance(
+    kClass,
+    factory,
+    barSeparates,
+    delimitedSections,
+    description,
+    fileArgument,
+    shellCommandArgument,
+  )
 }

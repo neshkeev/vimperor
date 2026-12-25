@@ -24,7 +24,7 @@ import com.maddyhome.idea.vim.options.ToggleOption
 @CommandOrMotion(
   keys = ["<Tab>"],
   modes = [Mode.CMD_LINE],
-  description = "In Command-line mode, complete the Ex command name or file name before the cursor. Repeat to cycle through the matches.",
+  description = "In Command-line mode, complete the Ex command name, a file name, or the program of a :! command before the cursor. Repeat to cycle through the matches.",
 )
 class CommandLineCompletionAction : CommandLineActionHandler() {
   override fun execute(
@@ -44,7 +44,7 @@ class CommandLineCompletionAction : CommandLineActionHandler() {
 @CommandOrMotion(
   keys = ["<S-Tab>"],
   modes = [Mode.CMD_LINE],
-  description = "In Command-line mode, complete the Ex command name or file name before the cursor, cycling through the matches backwards.",
+  description = "In Command-line mode, complete the Ex command name, a file name, or the program of a :! command before the cursor, cycling through the matches backwards.",
 )
 class CommandLineCompletionBackwardAction : CommandLineActionHandler() {
   override fun execute(
@@ -102,7 +102,8 @@ private fun startNewCompletion(
   commandLine.hideCompletionBar()
 
   val text = commandLine.text
-  val parsed = parseCommandLineForCompletion(text)?.let { narrowToCompletedWord(it) } ?: return false
+  val parsed = parseCommandLineForCompletion(text, injector.vimscriptParser.exCommands)
+    ?.let { narrowToCompletedWord(it) } ?: return false
   val matches = findMatches(parsed, editor, context) ?: return false
 
   if (matches.isEmpty()) {
@@ -135,6 +136,8 @@ private fun startNewCompletion(
  */
 private fun narrowToCompletedWord(parsed: CommandLineCompletionContext): CommandLineCompletionContext {
   if (parsed !is ArgumentCompletionContext) return parsed
+  // A path the parser already isolated, including the last word of `:!cat fo`, is the whole word.
+  if (parsed.fileArgument) return parsed
   if (completionTypeOf(parsed)?.completesLastWord != true) return parsed
   val lastSpace = parsed.argumentPrefix.indexOfLast { it == ' ' || it == '\t' }
   if (lastSpace < 0) return parsed
@@ -157,6 +160,7 @@ private fun findMatches(
 ): List<String>? {
   return when (parsed) {
     is CommandNameCompletionContext -> findCommandNameMatches(parsed)
+    is ShellProgramCompletionContext -> injector.file.listShellCommandsForCompletion(parsed.prefix, context)
     is ArgumentCompletionContext -> findArgumentMatches(parsed, editor, context)
   }
 }
@@ -174,6 +178,7 @@ private fun findArgumentMatches(
   editor: VimEditor,
   context: ExecutionContext,
 ): List<String>? {
+  if (parsed.fileArgument) return completeFileName(parsed, editor, context)
   return when (completionTypeOf(parsed) ?: return null) {
     CommandLineCompletionType.FILE -> completeFileName(parsed, editor, context)
     // Sorted here rather than trusted from the host: IntelliJ's `ActionManager.getActionIdList`

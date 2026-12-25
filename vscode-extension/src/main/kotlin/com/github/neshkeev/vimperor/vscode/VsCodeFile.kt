@@ -346,6 +346,37 @@ internal class VsCodeFile(
       }
   }
 
+  /**
+   * Tab on the program of `:!`, `:read !` and `:write !`.
+   *
+   * The names come from `PATH`, which is where the shell this host runs will look, plus the
+   * directories [listFilesForCompletion] would offer for the same prefix: a program can be `git`
+   * or `./scripts`. A path with a `/` in it is completed as a file by the parser before it gets
+   * here. Hidden names are skipped unless the prefix itself starts with a dot.
+   *
+   * Windows decides "executable" by `PATHEXT` rather than by a mode bit, and every other platform
+   * by the bit. `java.nio` cannot answer either from `commonMain`, and the extension host is the
+   * process whose `PATH` is the one that matters.
+   */
+  override fun listShellCommandsForCompletion(commandPrefix: String, context: ExecutionContext): List<String> {
+    val extensions = windowsExecutableExtensions()
+    val programs = pathDirectories().flatMap { directory ->
+      files.listDirectory(directory)
+        .filter { visibleShellName(it, commandPrefix) && it.startsWith(commandPrefix, ignoreCase = true) }
+        .filter { name ->
+          val path = "$directory/$name"
+          if (extensions.isNotEmpty()) {
+            extensions.any { name.endsWith(it, ignoreCase = true) } && files.isRegularFile(path)
+          } else {
+            files.isExecutableFile(path)
+          }
+        }
+    }
+    val directories = listFilesForCompletion(commandPrefix, context)
+      .filter { it.endsWith('/') && visibleShellName(it, commandPrefix) }
+    return (programs + directories).distinct().sortedBy { it.lowercase() }
+  }
+
   private fun absolute(filename: String): String {
     val expanded = injector.pathExpansion.expandPath(filename.trim())
     if (expanded.startsWith("/") || expanded.startsWith("\\\\") || DRIVE_LETTER.matches(expanded.take(2))) {
@@ -355,12 +386,17 @@ internal class VsCodeFile(
     return "$root/$expanded"
   }
 
-  private companion object {
-    /** `C:` and the rest, so a Windows path is not treated as relative to the workspace. */
-    val DRIVE_LETTER = Regex("[A-Za-z]:")
+  private fun pathDirectories(): List<String> {
+    val raw = nodeProcess.env.PATH as String? ?: return emptyList()
+    val separator = if (nodeProcess.platform == "win32") ";" else ":"
+    return raw.split(separator).filter { it.isNotEmpty() }
+  }
 
-    /** The scheme for a buffer that has a name and no file yet. See [openFile]. */
-    const val UNTITLED = "untitled:"
+  /** Windows `PATHEXT`. Empty everywhere else, where the execute bit is the test instead. */
+  private fun windowsExecutableExtensions(): List<String> {
+    if (nodeProcess.platform != "win32") return emptyList()
+    val raw = nodeProcess.env.PATHEXT as String? ?: return emptyList()
+    return raw.split(';').filter { it.isNotEmpty() }
   }
 
   /**
@@ -380,4 +416,19 @@ internal class VsCodeFile(
     injector.editorGroup.getEditors()
       .filterIsInstance<VsCodeEditor>()
       .firstOrNull { it.getPath() == documentPath || it.nativeEditor.document.fileName == documentPath }
+
+  private companion object {
+    /** `C:` and the rest, so a Windows path is not treated as relative to the workspace. */
+    val DRIVE_LETTER = Regex("[A-Za-z]:")
+
+    /** The scheme for a buffer that has a name and no file yet. See [openFile]. */
+    const val UNTITLED = "untitled:"
+  }
 }
+
+/** A leading dot is hidden, unless the user has already typed one. `src/` does not start with one. */
+private fun visibleShellName(name: String, prefix: String): Boolean =
+  prefix.startsWith('.') || !name.startsWith('.')
+
+/** Node's `process`, which is where `PATH` lives. The extension host is that process. */
+private val nodeProcess: dynamic = js("process")

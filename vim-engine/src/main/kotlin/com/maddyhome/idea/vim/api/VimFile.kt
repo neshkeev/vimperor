@@ -100,6 +100,15 @@ interface VimFile {
   fun listFilesForCompletion(pathPrefix: String, context: ExecutionContext): List<String> = emptyList()
 
   /**
+   * The programs on `PATH`, and the directories of the project, matching a partial shell command.
+   *
+   * Tab after `:!` and after `:write !` / `:read !`. Directories end with `/`, the same way
+   * [listFilesForCompletion] spells them, so a second Tab can carry on into one. Empty where the
+   * host has no process environment to read, which is every host until it says otherwise.
+   */
+  fun listShellCommandsForCompletion(commandPrefix: String, context: ExecutionContext): List<String> = emptyList()
+
+  /**
    * The directory a relative path is resolved against, as `:pwd` prints it.
    *
    * Vim's current directory is a real one that `:cd` moves; neither host has that. IntelliJ has the

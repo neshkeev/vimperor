@@ -197,8 +197,13 @@ val generateJsCommandRegistry = tasks.register("generateJsCommandRegistry") {
       val barSeparates = bean["barSeparates"] as? Boolean ?: true
       val delimitedSections = (bean["delimitedSections"] as? Number)?.toInt() ?: 0
       val description = quote(bean["description"] as? String ?: "")
+      // Both default to false and are omitted from the JSON then, the same way `barSeparates`
+      // writes nothing when it is the rule. See `ExCommandBean`.
+      val fileArgument = bean["fileArgument"] as? Boolean ?: false
+      val shellCommandArgument = bean["shellCommandArgument"] as? Boolean ?: false
       "  ${quote(name)} to LazyExCommandInstance(" +
-        "$className::class, $factory, $barSeparates, $delimitedSections, $description),"
+        "$className::class, $factory, $barSeparates, $delimitedSections, $description, " +
+        "$fileArgument, $shellCommandArgument),"
     }
 
     val out = outputDir.get().file("com/maddyhome/idea/vim/GeneratedEngineRegistry.kt").asFile

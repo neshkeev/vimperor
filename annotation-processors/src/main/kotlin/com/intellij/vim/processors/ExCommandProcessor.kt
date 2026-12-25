@@ -65,6 +65,8 @@ class ExCommandProcessor(private val environment: SymbolProcessorEnvironment) : 
           exCommandAnnotation.barSeparates,
           exCommandAnnotation.delimitedSections,
           exCommandAnnotation.description,
+          exCommandAnnotation.fileArgument,
+          exCommandAnnotation.shellCommandArgument,
         )
         for (command in exCommandAnnotation.command.split(",")) {
           commandToClass[command] = bean

@@ -30,6 +30,7 @@ import com.maddyhome.idea.vim.vimscript.model.ExecutionResult
  */
 @ExCommand(
   command = "e[dit],bro[wse],dr[op],vie[w],vi[sual]",
+  fileArgument = true,
   description = "Open [file] in the current window.",
 )
 data class EditFileCommand(val range: Range, val modifier: CommandModifier, val argument: String) :

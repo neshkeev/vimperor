@@ -421,6 +421,10 @@ object CommandVisitor : VimscriptBaseVisitor<Command?>() {
     val delimitedSections = exCommand?.delimitedSections ?: 0
 
     val endOfArgument = when {
+      // `:w !cmd | grep` passes the bar to the shell. `:w file | set nu` still splits, because the
+      // argument does not start with `!`. The grammar has to hand the bar over first, which is why
+      // `:write` is parsed with the commands whose argument can hold one.
+      exCommand?.shellCommandArgument == true && commandLine.trimStart().startsWith('!') -> commandLine.length
       delimitedSections > 0 -> findEndOfDelimitedSections(commandLine, delimitedSections)
       exCommand?.barSeparates == true -> 0
       else -> commandLine.length

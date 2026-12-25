@@ -30,6 +30,8 @@ interface JsonExCommandProvider : ExCommandProvider {
         it.value.barSeparates,
         it.value.delimitedSections,
         it.value.description,
+        it.value.fileArgument,
+        it.value.shellCommandArgument,
       )
     }
   }
@@ -54,4 +56,8 @@ data class ExCommandBean(
   val delimitedSections: Int = 0,
   /** The line `:help` shows beside the command name, from `@ExCommand`. */
   val description: String = "",
+  /** The argument is a file name. Omitted from the JSON when false. */
+  val fileArgument: Boolean = false,
+  /** An argument starting with `!` is a shell command. Omitted from the JSON when false. */
+  val shellCommandArgument: Boolean = false,
 )

@@ -21,7 +21,8 @@ import kotlin.reflect.KClass
  *
  * [barSeparates] and [delimitedSections] are the command's `@ExCommand` values, carried through the generated table
  * unchanged. They are what tells the parser whether a `|` in the argument ends this command or belongs to it - Vim's
- * `TRLBAR` flag, read back. See `CommandVisitor.splitOffNextCommand`.
+ * `TRLBAR` flag, read back. See `CommandVisitor.splitOffNextCommand`. [fileArgument] and [shellCommandArgument] are
+ * the same table, read by command-line completion.
  */
 class LazyExCommandInstance(
   private val kClass: KClass<out Command>,
@@ -30,6 +31,13 @@ class LazyExCommandInstance(
   val delimitedSections: Int = 0,
   /** The line `:help` shows beside the command name, from `@ExCommand`. Empty when nobody has written one. */
   val description: String = "",
+  /** The argument is a file name, so Tab completes a path. `:e!` and `:w!` included. */
+  val fileArgument: Boolean = false,
+  /**
+   * An argument that starts with `!` is a shell command. A `|` in it belongs to the shell.
+   * See `CommandVisitor.splitOffNextCommand`.
+   */
+  val shellCommandArgument: Boolean = false,
 ) {
   fun getKClass(): KClass<out Command> = kClass
 

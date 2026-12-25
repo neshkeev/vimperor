@@ -24,6 +24,9 @@ import com.maddyhome.idea.vim.api.VimFileSystem
  * correctly. A web-only workspace has no Node at all, and this will need `workspace.fs` and an
  * asynchronous load at startup.
  */
+/** Any of owner, group or other may execute. Kotlin has no octal literal; this is `0o111`. */
+private const val EXECUTABLE_BITS = 64 + 8 + 1
+
 class NodeFileSystem : VimFileSystem {
   /**
    * The file's text, with `\r\n` collapsed to `\n`.
@@ -50,6 +53,20 @@ class NodeFileSystem : VimFileSystem {
 
   override fun isDirectory(path: String): Boolean = try {
     fs.statSync(path).isDirectory() as Boolean
+  } catch (e: Throwable) {
+    false
+  }
+
+  /** A regular file another process is allowed to run. A directory's execute bit is not this. */
+  fun isExecutableFile(path: String): Boolean = try {
+    val stat = fs.statSync(path)
+    stat.isFile() as Boolean && ((stat.mode as Int) and EXECUTABLE_BITS) != 0
+  } catch (e: Throwable) {
+    false
+  }
+
+  fun isRegularFile(path: String): Boolean = try {
+    fs.statSync(path).isFile() as Boolean
   } catch (e: Throwable) {
     false
   }

@@ -14,9 +14,12 @@ import com.maddyhome.idea.vim.api.GlobalOptions
 import com.maddyhome.idea.vim.api.VimEditor
 import com.maddyhome.idea.vim.api.globalOptions
 import com.maddyhome.idea.vim.api.injector
+import com.maddyhome.idea.vim.api.options
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * `:!cmd` and `:{range}!cmd`, which this port did not have and no sweep could say so.
@@ -65,6 +68,7 @@ class NodeProcessTest {
     fun type(text: String) = text.forEach { host.type(fake, it.toString()) }
     fun key(notation: String) = host.key(fake, notation)
     val content: String get() = fake.document.content
+    val editor get() = host.editorFor(fake)
   }
 
   @Test
@@ -103,6 +107,76 @@ class NodeProcessTest {
     session.key("<CR>")
 
     assertEquals("first", shell.ranCommand)
+  }
+
+  /** `:w !cmd` used to create a file named `!cmd`. The buffer is the command's input. */
+  @Test
+  fun `test write bang pipes the buffer`() {
+    val shell = FakeShell(output = "sorted\n")
+    val session = Session("b\na\n", shell)
+    session.type(":w !sort")
+    session.key("<CR>")
+
+    assertEquals("sort", shell.ranCommand)
+    assertEquals("b\na\n", shell.gotInput)
+    assertEquals("b\na\n", session.content, "piping does not replace the buffer")
+  }
+
+  /** A range is the lines, the same way `:{range}!cmd` filters them. */
+  @Test
+  fun `test write bang of a range pipes those lines`() {
+    val shell = FakeShell()
+    val session = Session("a\nb\nc\n", shell)
+    session.type(":2w !wc")
+    session.key("<CR>")
+
+    assertEquals("wc", shell.ranCommand)
+    assertEquals("b\n", shell.gotInput)
+  }
+
+  /**
+   * A `|` in `:w !cmd` belongs to the shell. The same bar after a file name still separates
+   * commands, which is why `set number` runs in the other test and not in this one.
+   */
+  @Test
+  fun `test a bar in a write shell command is passed to the shell`() {
+    val shell = FakeShell()
+    val session = Session("hello\n", shell)
+    session.type(":set nonumber")
+    session.key("<CR>")
+    session.type(":w !echo a | set number")
+    session.key("<CR>")
+
+    assertEquals("echo a | set number", shell.ranCommand)
+    assertFalse(injector.options(session.editor).number)
+  }
+
+  @Test
+  fun `test a bar after a file write still runs the next command`() {
+    val directory = temporaryDirectory()
+    val file = "$directory/out.txt"
+    val shell = FakeShell()
+    val session = Session("hello\n", shell)
+    session.type(":set nonumber")
+    session.key("<CR>")
+    session.type(":w $file | set number")
+    session.key("<CR>")
+
+    assertNull(shell.ranCommand)
+    assertTrue(injector.options(session.editor).number)
+    assertEquals("hello\n", nodeFs.readFileSync(file, "utf8"))
+  }
+
+  /** `:r !cmd`, with the space, is the same shell read as `:r!cmd`. */
+  @Test
+  fun `test read bang with a space inserts the output`() {
+    val shell = FakeShell(output = "inserted\n")
+    val session = Session("one\n", shell)
+    session.type(":r !printf")
+    session.key("<CR>")
+
+    assertEquals("printf", shell.ranCommand)
+    assertTrue(session.content.contains("inserted"), session.content)
   }
 
   // ---- The Node side, without a shell.

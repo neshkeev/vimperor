@@ -23,6 +23,7 @@ import com.maddyhome.idea.vim.vimscript.model.ExecutionResult
  */
 @ExCommand(
   command = "so[urce]",
+  fileArgument = true,
   description = "Read and execute Ex commands from the file {file}.",
 )
 data class SourceCommand(val range: Range, val modifier: CommandModifier, val argument: String) :
